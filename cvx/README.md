@@ -87,7 +87,7 @@ graph TD
 | [Introduction to Mathematical Programming](intro-cvx-remark.html) | Mathematical programming fundamentals        |
 | [Convexify the Non-convex](convexify-remark.html)        | Techniques to convert non-convex problems to convex          |
 | [Quasi-convex Programming](quasicvx-remark.html)           | Problems where objective is quasi-convex                     |
-| [Alternating Minimization](alternating-remark.html)        | Optimization technique for certain classes of problems       |
+| [Alternating Minimization](alt-min-remark.html)            | Optimization technique for certain classes of problems       |
 
 ---
 

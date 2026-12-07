@@ -1,0 +1,629 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Certifying LTI Stability with CVXPY</title>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="user-scalable=no,initial-scale=1,maximum-scale=1,minimum-scale=1,width=device-width"
+    />
+    <link rel="stylesheet" type="text/css" href="../katex/katex.min.css" />
+    <link rel="stylesheet" type="text/css" href="../css/spaces.css" />
+    <link rel="stylesheet" type="text/css" href="../css/slides.css" />
+    <link rel="stylesheet" type="text/css" href="../css/nord-dark.css" />
+    <link rel="stylesheet" type="text/css" href="../css/nord-light.css" />
+    <link rel="stylesheet" type="text/css" href="../css/font-nord.css" />
+    <link rel="stylesheet" type="text/css" href="../css/bg-nord.css" />
+    <link rel="stylesheet" type="text/css" href="../css/style.css" />
+  </head>
+  <body>
+    <textarea id="source">
+
+layout: true
+class: typo, typo-selection
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# Certifying LTI Stability with CVXPY
+
+### 🎯 From Eigenvalues to Lyapunov LMIs
+
+@luk036
+
+December 2026
+
+---
+
+### 🗺️ Agenda
+
+.pull-left[
+
+**Part I --- Analysis** 🔍
+
+- Eigenvalues vs. Lyapunov functions
+- The stability test as an SDP
+- A few lines of CVXPY
+
+**Part II --- Synthesis** 🛠️
+
+- Designing a gain $K$
+- The change of variables $Y = KQ$
+
+]
+
+.pull-right[
+
+**Part III --- Robustness** 🛡️
+
+- One common $P$ for a family
+- When nominal eigenvalues lie
+
+**Part IV --- Infeasibility** 🚫
+
+- Farkas certificates
+- What they prove --- and do not
+
+]
+
+---
+
+class: nord-light, middle, center
+
+## 🔍 Part I --- Stability Analysis
+
+Eigenvalues, Lyapunov functions, and semidefinite programs
+
+---
+
+### 🧮 The eigenvalue test
+
+For a known matrix $A$:
+
+- **Continuous time** $\dot{x} = Ax$: Hurwitz iff
+  $\Re \lambda_i(A) < 0$ for all $i$.
+- **Discrete time** $x_{k+1} = Ax_k$: Schur iff
+  $|\lambda_i(A)| < 1$ for all $i$.
+
+```python
+eig = np.linalg.eigvals(A)
+stable = np.all(eig.real < 0)       # continuous
+# stable = np.all(np.abs(eig) < 1)  # discrete
+```
+
+Exact, cheap, and the right first check for a **single, exactly known** $A$.
+
+**But:** what if $A$ is uncertain, or contains a gain $K$ we want to design?
+
+---
+
+class: middle, center
+
+### 📍 Poles and the stability boundary
+
+![Pole map: continuous vs. discrete](media/pole_map.svg)
+
+Stable means every pole is in the shaded region; the dashed line/circle is the boundary.
+
+---
+
+### 📐 Lyapunov: stability as a certificate
+
+**Continuous time**
+
+$$
+\exists P \succ 0:\quad A^\top P + P A \prec 0
+\quad\Longleftrightarrow\quad A \text{ is Hurwitz.}
+$$
+
+**Discrete time**
+
+$$
+\exists P \succ 0:\quad A^\top P A - P \prec 0
+\quad\Longleftrightarrow\quad A \text{ is Schur.}
+$$
+
+With $V(x) = x^\top P x$:
+
+- continuous: $\dot{V}(x) = x^\top (A^\top P + P A)\,x < 0$
+- discrete: $V(x_{k+1}) - V(x_k) = x_k^\top (A^\top P A - P)\,x_k < 0$
+
+The matrix $P$ is a **certificate**, not just a yes/no answer.
+
+---
+
+class: middle
+
+### 🌀 Lyapunov in the plane
+
+.pull-left[
+![Lyapunov level sets and trajectories](media/lyapunov_phase.svg)
+]
+
+.pull-right[
+- Example: eigenvalues $-0.6 \pm 0.8j$.
+- $V(x) = x^\top P x$ with $P = \tfrac{1}{1.2}I$.
+- Every trajectory crosses the level sets inward: $\dot V < 0$.
+]
+
+---
+
+### 🧩 From theorem to SDP
+
+Two subtleties: **strictness** and **scaling**.
+
+- Require a margin: $A^\top P + P A \preceq -tI$, with $t > 0$.
+- The inequality is homogeneous in $P$: fix $\operatorname{tr}(P) = 1$.
+
+$$
+t^\star \;=\;
+\max_{P \succeq 0,\ \operatorname{tr}(P)=1} t
+\quad\text{subject to}\quad
+A^\top P + P A \preceq -tI.
+$$
+
+- $t^\star > 0$: strict Lyapunov certificate.
+- $t^\star \approx 0$: marginal, or no strict decay certificate.
+- Discrete analogue: $A^\top P A - P \preceq -tI$.
+
+This is a semidefinite program: a linear objective over an LMI.
+
+---
+
+### 🐍 The whole test in a few lines
+
+```python
+import numpy as np
+import cvxpy as cp
+
+def lyapunov_margin(A, discrete=False):
+    n = A.shape[0]
+    P = cp.Variable((n, n), symmetric=True)
+    t = cp.Variable()
+    res = A.T @ P @ A - P if discrete else A.T @ P + P @ A
+    prob = cp.Problem(
+        cp.Maximize(t),
+        [P >> 0, cp.trace(P) == 1, res << -t * np.eye(n)],
+    )
+    prob.solve(solver=cp.CLARABEL)
+    return t.value, P.value
+```
+
+- `>>` and `<<` encode PSD constraints.
+- Strictness comes from maximizing $t$, not from the PSD cone.
+- Always inspect `prob.status` before trusting `t.value`.
+
+---
+
+### 📊 Demo: analysis of known systems
+
+| System | eigen-check | $t^\star$ | verdict |
+|--------|-------------|-----------|---------|
+| damped double integrator | $-1.00$ | $0.667$ | stable |
+| unstable saddle | $+1.30$ | $\approx 0$ | not stable |
+| undamped oscillator | $0.00$ | $\approx 10^{-9}$ | not stable |
+| discrete stable | $0.90$ (radius) | $0.148$ | stable |
+| discrete unstable | $1.20$ (radius) | $\approx 0$ | not stable |
+
+The SDP agrees with `eig` on every case --- and returns a certificate $P$.
+
+---
+
+### 💡 When the LMI is more than an expensive `eig`
+
+| Setting | Is `eig` enough? | What the LMI adds |
+|---------|------------------|-------------------|
+| one known $A$ | yes | a certificate $P$ |
+| state feedback $A+BK$ | no | convex design in $K$ |
+| $A(\delta)$ uncertain | no | one $P$ for the family |
+| switched / hybrid | no | common Lyapunov function |
+| delay systems | no | delay-independent test |
+| $H_\infty$, invariance | no | performance and constraints |
+
+**Rule of thumb:** `eig` answers the nominal question;
+LMIs answer design and robustness questions.
+
+---
+
+class: nord-light, middle, center
+
+## 🛠️ Part II --- Synthesis
+
+Designing a gain $K$ with an LMI
+
+---
+
+### 🎛️ Designing $K$: make the bilinear term linear
+
+Closed loop: $A_{\mathrm{cl}} = A + BK$. We seek
+$P \succ 0$ such that
+
+$$
+(A+BK)^\top P + P(A+BK) \prec 0,
+$$
+
+which is **bilinear** in $(P,K)$.
+
+Let $Q = P^{-1}$ and $Y = KQ$. Multiplying by $Q$
+on both sides gives the LMI
+
+$$
+A Q + Q A^\top + B Y + Y^\top B^\top \prec 0,
+\qquad Q \succ 0.
+$$
+
+Recover the gain:
+
+$$
+K = Y Q^{-1}.
+$$
+
+Minimize $\operatorname{tr}(Q)$ for a well-conditioned certificate.
+
+---
+
+### 🔁 The closed loop
+
+.mermaid[
+<pre>
+graph LR
+    X[x] --> K[K]
+    K -->|u = Kx| B[B]
+    B -->|Bu| SUM((+))
+    SUM -->|x_dot| INT[1/s]
+    INT -->|x| X
+    X -.->|x| A[A]
+    A -.->|Ax| SUM
+    style X fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+    style K fill:#ffe0b2,stroke:#e65100,stroke-width:3px
+    style B fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px
+    style A fill:#fce4ec,stroke:#880e4f,stroke-width:3px
+    style INT fill:#e0f7fa,stroke:#00838f,stroke-width:3px
+    style SUM fill:#f3e5f5,stroke:#6a1b9a,stroke-width:3px
+</pre>
+]
+
+- State feedback: $u = Kx$; no external reference in this loop.
+- The LMI designs $K$; the certificate $Q$ proves the closed loop is stable.
+
+---
+
+### 💻 Synthesis in CVXPY
+
+```python
+Q = cp.Variable((n, n), symmetric=True)
+Y = cp.Variable((m, n))
+L = A @ Q + Q @ A.T + B @ Y + Y.T @ B.T
+
+prob = cp.Problem(
+    cp.Minimize(cp.trace(Q)),
+    [Q >> np.eye(n), L << -np.eye(n)],
+)
+prob.solve(solver=cp.CLARABEL)
+K = Y.value @ np.linalg.inv(Q.value)
+```
+
+The same substitution turns many design problems into LMIs:
+
+- state feedback, observers
+- static output feedback (with structural restrictions)
+- gain-scheduled controllers
+
+The price is conservatism, not nonconvexity.
+
+---
+
+### 📈 Demo: a stabilizing gain
+
+Open loop:
+
+$$
+A = \begin{bmatrix}0&1\\1&0\end{bmatrix},
+\qquad
+B = \begin{bmatrix}0\\1\end{bmatrix},
+\qquad
+\lambda(A) = \pm 1.
+$$
+
+Result from the SDP:
+
+- $K = \begin{bmatrix}-2.4575 & -1.3726\end{bmatrix}$
+- closed-loop eigenvalues: $-0.6863 \pm 0.9932j$
+- certificate:
+  $Q = \begin{bmatrix}1.5&-0.5\\-0.5&1.5\end{bmatrix} \succ 0$
+
+Robustness check with actuator gain $g \in [0.7, 1.3]$:
+
+- run the robust LMI on $A + gBK$ at the endpoints
+- a common certificate is found
+
+---
+
+class: nord-light, middle, center
+
+## 🛡️ Part III --- Robust Stability
+
+One certificate for a whole family
+
+---
+
+### 📦 One $P$ for a family
+
+Family: $A(\delta) = A_0 + \sum_i \delta_i A_i$,
+with $|\delta_i| \le 1$.
+
+We want one $P \succ 0$ such that
+
+$$
+A(\delta)^\top P + P A(\delta) \prec 0
+\quad\text{for every } \delta.
+$$
+
+Because the LMI is **affine in $A$**, it suffices to check the
+vertices $A_j$:
+
+$$
+P \succeq I,\qquad
+A_j^\top P + P A_j \preceq -\epsilon I
+\quad\text{for all vertices } j.
+$$
+
+.mermaid[
+<pre>
+graph LR
+    U[uncertainty set] --> V[vertex matrices]
+    V --> L[vertex LMIs]
+    L --> P[common P]
+    P --> C[robust certificate]
+    style U fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+    style V fill:#ffe0b2,stroke:#e65100,stroke-width:3px
+    style P fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px
+    style C fill:#fce4ec,stroke:#880e4f,stroke-width:3px
+</pre>
+]
+
+**Sufficient, not necessary.** A common $P$ can fail even when the
+family is stable.
+
+---
+
+### ✅ Case A: a certificate for the whole family
+
+$$
+A_0 = \begin{bmatrix}-1&0\\0&-2\end{bmatrix},
+\qquad
+A_1 = \begin{bmatrix}0&0.5\\0.5&0\end{bmatrix},
+\qquad
+A(\delta) = A_0 + \delta A_1,\quad |\delta| \le 1.
+$$
+
+- Nominal $A_0$: eigenvalues $-1, -2$ --- stable.
+- The vertex LMIs return a common
+
+$$
+P = \begin{bmatrix}2.307&0\\0&1.525\end{bmatrix} \succ 0.
+$$
+
+- Therefore $A(\delta)$ is stable for **every** $|\delta| \le 1$.
+
+No sweep over $\delta$ is needed: the SDP certifies the continuum.
+
+---
+
+### ⚠️ Case B: when the nominal eigen-check lies
+
+$$
+V_1 = \begin{bmatrix}-1&5\\0&-1\end{bmatrix},
+\qquad
+V_2 = \begin{bmatrix}-1&0\\5&-1\end{bmatrix}.
+$$
+
+Both vertices have eigenvalues $-1, -1$ --- stable.
+
+Convex combination:
+
+$$
+A(\alpha) = (1-\alpha)V_1 + \alpha V_2
+= \begin{bmatrix}-1&5(1-\alpha)\\5\alpha&-1\end{bmatrix}.
+$$
+
+At $\alpha = 0.5$:
+
+$$
+A(0.5) = \begin{bmatrix}-1&2.5\\2.5&-1\end{bmatrix},
+\qquad
+\lambda = +1.5,\ -3.5.
+$$
+
+Unstable for $\alpha \in (0.04, 0.96)$; the common-$P$ SDP is infeasible.
+
+**Lesson:** the convex hull of stable matrices need not be stable.
+Vertex `eig` checks are not a robust proof.
+
+---
+
+class: middle, center
+
+### 📉 Case B: seeing the instability
+
+![Spectral abscissa of the convex combination](media/case_b_abscissa.svg)
+
+Both endpoints are stable, but the interior is not. The common-$P$ SDP detects
+this as infeasible; the plot shows the actual unstable interval.
+
+---
+
+class: nord-light, middle, center
+
+## 🚫 Part IV --- Certifying Infeasibility
+
+From solver status to a checkable proof
+
+---
+
+### ❓ What does `INFEASIBLE` actually prove?
+
+Let $C$ be the allowed certificate class and
+
+$$
+\text{Cert}(C):\quad
+\exists P \in C:\ P \succeq I,\ A^\top P + P A \preceq -\epsilon I.
+$$
+
+- The solver's `INFEASIBLE` is exactly $\neg\text{Cert}(C)$.
+- Full $P$, single $A$: $\text{Cert}(C) \Leftrightarrow A$ is Hurwitz.
+- Restricted $C$ (diagonal $P$, common $P$):
+  only $\text{Cert}(C) \Rightarrow$ stable.
+
+.mermaid[
+<pre>
+graph LR
+    L[LMI with class C] -->|feasible| S[stable]
+    L -->|infeasible| N[no certificate in C]
+    N -.->|only if C is complete| U[unstable]
+    style L fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+    style S fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px
+    style N fill:#ffe0b2,stroke:#e65100,stroke-width:3px
+    style U fill:#fce4ec,stroke:#880e4f,stroke-width:3px
+</pre>
+]
+
+**Fine print:** marginal systems are infeasible for any
+$\epsilon > 0$; "not Hurwitz" includes "not asymptotically stable".
+
+---
+
+### 🧾 A certificate of infeasibility
+
+If the primal is infeasible, solve the Farkas dual:
+
+$$
+W \succeq 0,\qquad
+S = A W + W A^\top \succeq 0,\qquad
+\operatorname{tr}(S) + \epsilon\operatorname{tr}(W) = 1.
+$$
+
+Then for **any** $P$ satisfying the primal constraints,
+
+$$
+0 \le \langle S, P-I\rangle + \langle W, -(A^\top P + P A) - \epsilon I\rangle = -1,
+$$
+
+a contradiction. Hence no feasible $P$ exists.
+
+- Discrete time: $S = A W A^\top - W$.
+- The pair $(W, S)$ is a short, checkable proof --- stronger than
+  `status == INFEASIBLE`.
+
+Verified on the demo: $\min\lambda(W), \min\lambda(S) \ge -4.2\times10^{-10}$
+(PSD within $10^{-7}$), normalization $=1$, identity $=-1$.
+
+---
+
+### ⚖️ Demo: primal vs. Farkas
+
+| case | primal | Farkas | meaning |
+|------|--------|--------|---------|
+| continuous stable | feasible | infeasible | $P$ exists |
+| continuous unstable | infeasible | feasible | certified |
+| continuous marginal | infeasible | feasible | no strict certificate |
+| discrete stable | feasible | infeasible | $P$ exists |
+| discrete unstable | infeasible | feasible | certified |
+| discrete marginal | infeasible | feasible | no strict certificate |
+
+**Exact duality:** primal feasible $\Leftrightarrow$ certificate SDP infeasible.
+
+---
+
+### 🔒 Infeasibility is relative to the class
+
+A stable $3\times 3$ system:
+
+$$
+A = \begin{bmatrix}
+-0.65 & 0.52 & -1.03\\
+-0.08 & -1.31 & -1.05\\
+0.26 & -0.86 & -0.38
+\end{bmatrix},
+\qquad
+\Re\lambda_{\max} = -0.2201.
+$$
+
+- Full symmetric $P$: **feasible** ($\lambda_{\min}(P) = 1.864$).
+- Diagonal $P$: **infeasible**; best diagonal margin
+  $t^\star = -0.807$.
+
+So the diagonal LMI is truly infeasible --- yet the system is stable.
+
+**Analogy:** "no keys in the kitchen" is not "no keys in the house."
+
+The same caution applies to a common $P$ over a family:
+no common certificate does not prove instability.
+
+---
+
+### 🏷️ Report the class, not just the status
+
+| certificate class | `INFEASIBLE` means | proves instability? |
+|-------------------|--------------------|---------------------|
+| full $P$, one $A$ | no quadratic Lyapunov function | yes (strict margin) |
+| diagonal / block $P$ | no structured certificate | no |
+| common $P$ over a family | no common quadratic certificate | no |
+| parameter-dependent $P(\delta)$ | none in that parameterization | no |
+
+**Takeaway:** always state the certificate class when you report
+an infeasibility result.
+
+---
+
+### 🔑 Takeaways
+
+- `eig` answers the nominal question; LMIs answer **design** and
+  **robustness** questions.
+- A Lyapunov SDP returns a **certificate** $P$, not just a boolean.
+- State feedback becomes an LMI after $Y = KQ$; recover $K = YQ^{-1}$.
+- Robust stability: one common $P$ is sufficient, not necessary.
+- Infeasibility: certify it with a **Farkas dual**, and scope it to
+  the certificate class.
+- Demos: `lti_stability_cvxpy.py`, `infeasibility_demo_cvxpy.py`.
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# 💬 Q&A
+
+Thank you!
+
+`luk036.github.io/control/lti_stability.html`
+
+        </textarea>
+    <script src="../js/remark.min.js"></script>
+    <script src="../katex/katex.min.js" type="text/javascript"></script>
+    <script src="../katex/contrib/auto-render.min.js" type="text/javascript"></script>
+    <script src="../js/mermaid.min.js"></script>
+    <script type="text/javascript">
+      renderMathInElement(document.getElementById('source'), {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+        ],
+      });
+      var slideshow = remark.create({
+        ratio: '16:10',
+        highlightStyle: 'tomorrow-night-blue',
+        highlightLines: true,
+        countIncrementalSlides: false,
+        navigation: {
+          scroll: false,
+          touch: true,
+          click: false,
+        },
+      });
+    </script>
+    <script src="../js/mermaid-init.js"></script>
+  </body>
+</html>

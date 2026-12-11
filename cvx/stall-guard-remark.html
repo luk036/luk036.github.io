@@ -1,0 +1,624 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Stall Guards in Numerical Algorithms</title>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="user-scalable=no,initial-scale=1,maximum-scale=1,minimum-scale=1,width=device-width"
+    />
+    <link rel="stylesheet" type="text/css" href="../katex/katex.min.css" />
+    <link rel="stylesheet" type="text/css" href="../css/spaces.css" />
+    <link rel="stylesheet" type="text/css" href="../css/slides.css" />
+    <link rel="stylesheet" type="text/css" href="../css/nord-dark.css" />
+    <link rel="stylesheet" type="text/css" href="../css/nord-light.css" />
+    <link rel="stylesheet" type="text/css" href="../css/font-nord.css" />
+    <link rel="stylesheet" type="text/css" href="../css/bg-nord.css" />
+    <link rel="stylesheet" type="text/css" href="../css/style.css" />
+  </head>
+  <body>
+    <textarea id="source">
+
+layout: true
+class: typo, typo-selection
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# 🛑 Stall Guards in Numerical Algorithms
+
+## Detecting stagnation, saving computation, and knowing when to stop
+
+### From `ellalgo` to `ginger` × 3 languages 🐍 ➕ 🦀
+
+@luk036 🗓 2026
+
+???
+0:00–0:01 — Welcome. This is a 30-minute talk about a one-line numerical guard:
+when to stop an iterative solver that has stopped making progress. Part 1 is the
+concept, Part 2 the reference implementation in ellalgo, Part 3 the port across
+Python, C++ and Rust — including two surprises we found while porting.
+
+---
+
+### 🧭 Agenda
+
+.pull-left[
+
+**Part 1 — What a Stall Guard Is** 📐
+- Silent stagnation
+- Real implementations
+- When you need one (and when not)
+
+**Part 2 — The Reference: `ellalgo`** 🎯
+- The ellipsoid method
+- `_stalled` and `SolverStatus::Stalled`
+
+]
+
+.pull-right[
+
+**Part 3 — Three Ports, One Design** 🐍 ➕ 🦀
+- Where the loops live
+- Discovery #1: the metric is not monotone
+- Discovery #2: decoupled threads
+
+**Wrap-up** ✅
+- Verification across three toolchains
+- Lessons
+
+]
+
+> One mechanism, three languages, **two design corrections**. 🔁
+
+???
+0:01–0:02 — Roadmap: ~8 minutes on the concept, ~6 on ellalgo, ~12 on the
+ports, ~4 on verification, lessons and questions. The two corrections are the
+interesting part: the reference formula is necessary but not sufficient.
+
+---
+
+class: nord-light, middle, center
+
+## 📐 Part 1 — What a Stall Guard Is
+
+---
+
+### 🕳️ The Silent-Stagnation Problem
+
+Iterative solvers can get stuck **without failing**. ⚠️
+
+- The residual stops improving → iterations continue → computation is wasted
+- No exception, no warning — the solver just spins
+- Painful when each iteration is expensive (CFD, FEM, coupled multiphysics)
+
+**A stall guard is a stagnation detector.** When it fires, it can: 🎛️
+
+- **Stop** — accept the state and report a *distinct* status
+- **Adjust** — smaller CFL number, new step size, damping
+- **Switch** — restart with another method
+
+???
+0:02–0:04 — Emphasize "without failing": the failure mode is silence, not an
+error. Ask the audience who has watched a solver run to max_iters. Then make the
+point that the metric and the window are the invariant part; the response is
+what differs between libraries.
+
+---
+
+### 🏭 Real Implementations
+
+| Library | Mechanism | Response |
+| --- | --- | --- |
+| **BELFEM** (FEM) | "Flat-band": residual bit-flat for several iterations | Accept timestep, warn |
+| **SU2** (CFD) | Stagnation guard on residual history | Reduce CFL number |
+| **SimpleSolvers.jl** | Opt-in `f_stall_window` | Stop, report no progress |
+| **pySDC** (parallel-in-time) | Stall rule in the multigrid V-cycle | Stop at the FP limit |
+| **Optimizers** | Flat objective plateaus | Short-circuit outer loop |
+
+*Common thread: residual history + windowed comparison + a defined action.* ⚙️
+
+> ⚠️ **Not** Trinamic StallGuard™ — that is *hardware* detection of a physical
+> motor stall. Same word, different domain. 🔌
+
+???
+0:04–0:06 — This is the most concrete part of the concept: every implementation
+is a windowed comparison, differing only in window length and action. Mention
+the Trinamic name clash briefly; searches on the term are dominated by the
+motor-driver feature.
+
+---
+
+### 🙅 Necessity: It Depends
+
+.pull-left[
+
+**Not needed** when ✅
+- Convergence is guaranteed *and* there is a natural stop (CG on SPD systems,
+  Newton near a simple root, contractions)
+- Stalling is impossible — the residual is monotone by construction
+- Breakdowns are already caught by dedicated tests
+- Iterations are cheap: bookkeeping can cost more than a few wasted steps 💸
+
+]
+
+.pull-right[
+
+**Earns its keep** when 💎
+- Nonlinear solvers: bad linearizations, near-singular Jacobians 🌀
+- Coupled / multiphysics: sub-solver errors accumulate
+- Optimization on nonsmooth plateaus
+- Floating-point-limited regimes: residual hits the noise floor
+  $\approx \varepsilon \cdot \text{scale}$ 🧱
+- Expensive CFD / FEM timesteps ⏱️
+
+]
+
+???
+0:06–0:09 — Three independent reasons not to bother: theory, metric structure,
+and economics. The floating-point-limited case is the one we will meet twice
+more: an absolute tolerance that is simply unreachable.
+
+---
+
+### 🪜 The Practical Answer: Layered Stopping
+
+**Mature solvers use a policy stack, not a single guard:**
+
+.mermaid[
+
+<pre>
+graph TD
+    START["iterate"] --> TOL["1. tolerance\nresidual or step"]
+    TOL -->|"met"| DONE["accept solution"]
+    TOL -->|"not met"| MAXN["2. max iterations"]
+    MAXN -->|"hit"| FAIL["report MaxIters"]
+    MAXN -->|"not hit"| DIV["3. divergence check"]
+    DIV -->|"growing"| FAIL2["report Failed"]
+    DIV -->|"bounded"| STALL["4. optional stall rule"]
+    STALL -->|"flat"| ST["report Stalled"]
+    STALL -->|"progress"| START
+    style START fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+    style TOL fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px
+    style STALL fill:#fff9c4,stroke:#f57f17,stroke-width:3px
+    style ST fill:#f8bbd0,stroke:#c2185b,stroke-width:3px
+</pre>
+
+]
+
+> The stall rule is a **targeted diagnostic**, not a universal requirement. 🎯
+
+???
+0:09–0:11 — This is the architecture we will reuse. Note the statuses: the
+stall rule must report something different from "converged" and from "ran out
+of iterations".
+
+---
+
+class: nord-light, middle, center
+
+## 🎯 Part 2 — The Reference: `ellalgo`
+
+---
+
+### 📉 The Ellipsoid Method: Theory Says No Guard Needed
+
+$$ \mathcal{E}_k = \{\, x \mid (x - x_c)^\top M^{-1} (x - x_c) \le \kappa \,\} $$
+
+$$ \mathrm{vol}(\mathcal{E}_{k+1}) \;\le\; e^{-\frac{1}{2(n+1)}}\,
+   \mathrm{vol}(\mathcal{E}_k) $$
+
+- Each cut shrinks the volume by a **fixed factor** 📐
+- Stop when the volume drops below a known lower bound
+- A rigorous, guaranteed stopping condition in exact arithmetic ✅
+
+> So why does the real implementation ship a stall guard? 🤔
+
+???
+0:11–0:13 — Set up the tension: the theory is beautiful and self-stopping.
+Everything after this slide is about why the code still needs a guard.
+
+---
+
+### 🌊 What Floating Point Does to It
+
+**Theory meets reality:**
+
+- Numbers become tiny; the shape matrix becomes **ill-conditioned**
+- Computed volume / center updates become **numerically meaningless**
+- The condition number can grow **exponentially** in the worst case
+
+**Consequences:**
+
+- The theoretical stopping rule is no longer reliable ❌
+- The solver can spin uselessly until `max_iters` 🌀
+
+???
+0:13–0:14 — Stress that this is not a bug in the algorithm but a property of
+the arithmetic: the residual (volume) hits a floor above the tolerance.
+
+---
+
+### ✂️ The Whole Guard Is One Line
+
+`ellalgo` ships it in `cutting_plane.py`:
+
+```python
+_EPS = float(np.finfo(np.float64).eps)
+
+def _stalled(tsq: float, tsq_prev: float | None) -> bool:
+    if tsq_prev is None or tsq <= 0.0:
+        return False
+    return abs(tsq_prev - tsq) <= _EPS * tsq
+```
+
+and every driver runs the same three-step check:
+
+```python
+if tsq < options.tolerance:
+    return SolverResult((x_best, gamma, niter), SolverStatus.Infeasible)
+if options.stall_guard and _stalled(tsq, tsq_prev):
+    return SolverResult((x_best, gamma, niter), SolverStatus.Stalled)
+tsq_prev = tsq
+```
+
+`Options.stall_guard = True` by default. 🎛️
+
+???
+0:14–0:16 — The key detail: the stall test runs after the tolerance test and
+before recording tsq_prev. Order matters, and every port copied it. Also point
+at the default: on, because the failure mode it prevents is common.
+
+---
+
+### 🚦 `Stalled` Is a Status, Not a Failure
+
+.mermaid[
+
+<pre>
+graph LR
+    RUN["running"] -->|"tsq below tol"| SUCC["Success"]
+    RUN -->|"cut infeasible"| INFEAS["Infeasible"]
+    RUN -->|"stall guard fires"| STALLED["Stalled"]
+    RUN -->|"max_iters"| MAXIT["MaxIters"]
+    RUN -->|"numerical breakdown"| FAILED["Failed"]
+    style SUCC fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px
+    style STALLED fill:#fff9c4,stroke:#f57f17,stroke-width:3px
+    style FAILED fill:#f8bbd0,stroke:#c2185b,stroke-width:3px
+</pre>
+
+]
+
+- `Stalled` is a **converged stop**: no representable progress remains
+- Deliberately **distinct** from `Success` and from `MaxIters`
+- `cutting_plane_optim` maps it to `Success` when a best point exists;
+  the feasibility driver keeps it as `Stalled` ✅
+
+> The status is the API contract. Preserve it when porting. 🧱
+
+???
+0:16–0:18 — This is the single most important design decision to carry over: the
+distinction between "converged", "stalled" and "out of iterations". A boolean
+API must encode it another way — which is what Part 3 does.
+
+---
+
+class: nord-light, middle, center
+
+## 🐍 ➕ 🦀 Part 3 — Three Ports, One Design
+
+---
+
+### 🗺️ The Port Landscape
+
+.mermaid[
+
+<pre>
+graph LR
+    ELA["ellalgo 🐍\nreference"]
+    ELA -->|"_stalled + statuses"| PY["ginger 🐍\npolynomial roots"]
+    ELA -->|"same math"| CPP["ginger-cpp ➕\nMSVC, /W4 /WX"]
+    ELA -->|"same math"| RS["ginger-rs 🦀\nrayon, no_std-friendly"]
+    PY --> D["one shared design:\nprimitive + detector + policy wiring"]
+    CPP --> D
+    RS --> D
+    style ELA fill:#d1c4e9,stroke:#6a1b9a,stroke-width:3px
+    style D fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px
+</pre>
+
+]
+
+The siblings already shared a **Strategy + Template-Method** decomposition:
+algorithms supply per-root *steps*, policies own the loops. ✅
+
+> The guard belongs in the **policies**, not in each algorithm. 🧩
+
+???
+0:18–0:19 — The architecture was already in place; this is why the guard could
+be added in one place per language instead of eight.
+
+---
+
+### 🔁 Where the Loops Live, and How `Stalled` Is Encoded
+
+| Policy | Residual computed against | Guard? |
+| --- | --- | --- |
+| Sequential (Gauss–Seidel) | the live state, updated in order | ✅ |
+| Jacobi multi-threaded | a **frozen snapshot** | ✅ |
+| Atomic, single writer | the thread's own seqlock buffer | ✅ |
+| Atomic, multi-threaded | neighbours mutated **concurrently** | ❌ on purpose |
+
+The boolean ports encode the three states as two observables:
+
+> `converged == false` **and** `niter &lt; max_iters` → stalled
+
+**Names:** primitive `_stalled` · `ginger::stalled` · `rootfinding::stalled`;
+confirmation `StallDetector` · `stall_detector` · `StallDetector`. 🧬
+
+???
+0:19–0:21 — Two things here. First, three of the four policies have a
+well-defined residual per iteration; the fourth does not — that is Discovery #2.
+Second, the boolean encoding: a caller who only checks the boolean behaves as
+before, but an iteration-cap run is still distinguishable.
+
+---
+
+### 📊 First Run: It Works
+
+Degree-6 polynomial whose residual floors out above `1e-12`:
+
+| Solver | guard on | guard off | final residual |
+| --- | --- | --- | --- |
+| `aberth` (sequential) | **12** | 400 | identical, $5.9\times10^{-6}$ |
+| `aberth_mt` (Jacobi) | **14** | 400 | — |
+| `pbairstow_even` | **10** | 400 | identical, $2.0\times10^{-10}$ |
+| `aberth_atomic`, 6 roots (MT) | 400 | 400 | guard skipped 👀 |
+
+Same numbers in Python and Rust; C++ agrees within one sweep. ✅
+
+> Up to 390 wasted sweeps eliminated per solver — with **bit-identical** roots. ⚡
+
+???
+0:21–0:23 — This is the happy path and it looks perfect. The last row is the hook
+for Discovery #2. Mention that the residual is exactly the same, not
+"approximately": the removed iterations truly changed nothing.
+
+---
+
+### 🔁 Discovery #1: The Residual Is **Not** Monotone
+
+Trace of one degree-28 run (residual after each sweep):
+
+| sweep | residual | comment |
+| --- | --- | --- |
+| 10 | $2.32\times10^{-7}$ | dropping |
+| 11 | $3.77\times10^{-7}$ | rising — a two-cycle |
+| 12 | $3.77\times10^{-7}$ | **equal pair** → a 1-comparison guard stops here |
+| 13 | $6.09\times10^{-7}$ | still moving |
+| 14 | $6.09\times10^{-7}$ | equal pair again |
+| 17 | $3.97\times10^{-7}$ | improving again |
+| 19 | $4.01\times10^{-8}$ | the actual floor |
+
+The ellipsoid volume is monotone; a root-finder residual is **not**. 🌀
+
+???
+0:23–0:25 — Land the point: in ellalgo one comparison is enough *because* the
+metric is monotone. Copy the formula without that property and you stop on a
+coincidence. The residual repeats in pairs here because the state is in a
+two-cycle.
+
+---
+
+### 📏 What One Comparison Costs
+
+Replay the residual histories of **570** C++ runs, simulate $K$ required
+comparisons, and compare with the unguarded 1000-iteration result:
+
+| patience $K$ | early stops | worse residual | worse by more than $2\times$ |
+| --- | --- | --- | --- |
+| 1 (reference) | 363 | 21 | **9** |
+| 2 | 336 | 6 | **0** |
+| 3 | 330 | 3 | 0 |
+
+- $K=1$ keeps 363 stops but silently gives up accuracy in 21 cases
+- $K=2$ keeps **93%** of the savings and removes every large regression ✅
+
+> Confirmation is cheap; a false stall is not. 💡
+
+???
+0:25–0:26 — Explain the methodology: replay recorded residual sequences, so the
+comparison is apples-to-apples. The 15× residual gap from the previous slide is
+one of the 9 regressions.
+
+---
+
+### 🧱 Fix #1: Require Two Consecutive ε-Equal Pairs
+
+The primitive stays exactly as in the reference; a small detector confirms it:
+
+```python
+class StallDetector:
+    def stalled(self, tolerance: float) -> bool:
+        confirmed = (
+            self._prev is not None
+            and _stalled(tolerance, self._prev)
+            and _stalled(self._prev, self._prev2)
+        )
+        self._prev2 = self._prev
+        self._prev = tolerance
+        return confirmed
+```
+
+- Still "beyond floating-point resolution" — just less trigger-happy 🎚️
+- Improving again **resets** the guard automatically ✅
+
+???
+0:26–0:27 — Emphasize that this is not a heuristic window: it is the same
+epsilon test, required twice. No tuning constant was added.
+
+---
+
+### ✅ After the Fix
+
+| Repo | sweep | early stops | converged flips | worse by more than $2\times$ |
+| --- | --- | --- | --- | --- |
+| `ginger` 🐍 | 570 runs | 135 | 0 | 0 |
+| `ginger-cpp` ➕ | 1140 runs | 98 | 0 | 0 |
+| `ginger-rs` 🦀 | 342 runs | 92 | 0 | 0 |
+
+Degrees 4–40, several seeds, tolerances $10^{-6}$, $10^{-9}$, $10^{-12}$:
+
+- **No** run that converged unguarded fails to converge guarded ✅
+- **No** guarded residual is more than $2\times$ worse — and in Python and
+  Rust, none is worse at all
+
+Verified: `pytest` 95 passed (100% coverage on touched modules) ·
+`xmake test` 111 cases / 899 assertions under `/W4 /WX` · `cargo test`
+151 unit + 54 doctests, clippy and rustdoc clean. 🧪
+
+???
+0:27–0:28 — Point out the "flips" column: the guard never turns a real
+convergence into a failure, which is the property users care about. Verification
+row: keep it short; each language has deterministic stall fixtures.
+
+---
+
+### 🧵 Discovery #2: Decoupled Threads Break the Test
+
+.mermaid[
+
+<pre>
+graph TD
+    A["thread t owns a chunk\nof roots"] --> B["reads neighbours\nwithout a barrier"]
+    B --> C["its own residual\ncan plateau"]
+    C --> D{"other threads\nstill moving?"}
+    D -->|"yes"| E["plateau is transient\nNOT stagnation"]
+    D -->|"no"| F["real stagnation"]
+    style A fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+    style E fill:#f8bbd0,stroke:#c2185b,stroke-width:3px
+    style F fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px
+</pre>
+
+]
+
+- The atomic policy is **asynchronous by design** (single writer per slot)
+- A per-chunk plateau says nothing about the global residual 🌀
+- Its iteration count is already non-deterministic — the policy can exhaust
+  its budget even without a guard (measured on the unmodified tree too)
+
+> Rule: apply the guard only where the loop is the **sole writer** of the state.
+
+???
+0:28–0:29 — This is a soundness argument, not a performance one. We still keep
+the guard on the single-threaded atomic path, where the loop owns every slot.
+
+---
+
+### 🧭 The Final Design
+
+.mermaid[
+
+<pre>
+graph TD
+    Q1{"is the metric\nmonotone?"} -->|"yes"| ONE["one comparison\nlike ellalgo"]
+    Q1 -->|"no"| TWO["two consecutive\ncomparisons"]
+    ONE --> Q2{"sole writer\nof the state?"}
+    TWO --> Q2
+    Q2 -->|"yes"| STOP["stop early\nconverged = false\nniter below max_iters"]
+    Q2 -->|"no"| SKIP["no stall guard\nkeep the old loop"]
+    style Q1 fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+    style TWO fill:#fff9c4,stroke:#f57f17,stroke-width:3px
+    style STOP fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px
+    style SKIP fill:#f8bbd0,stroke:#c2185b,stroke-width:3px
+</pre>
+
+]
+
+- **Primitive**: `_stalled(now, prev)` — unchanged from the reference ✂️
+- **Detector**: two confirmations for non-monotone metrics 🔁
+- **Policy**: only where the residual sequence is well defined 🧱
+
+???
+0:29–0:31 — The take-away for anyone porting the guard to another solver: the
+formula is the easy part; monotonicity and writer-ownership are the two
+questions to answer first.
+
+---
+
+### 🧠 Lessons
+
+1. **A stall guard is a stagnation detector**, not a convergence test 🚦
+2. **Monotone metrics** need one comparison; **non-monotone** metrics need
+   confirmation 🔁
+3. **Soundness is a property of the policy**, not of the formula 🧱
+4. **Keep the status distinct** — `Stalled` is neither `Success` nor `MaxIters`,
+   even when the API is a boolean 🏷️
+5. **Measure the trade-off** — 363 stops became 336, and 21 regressions became 0 📏
+6. **Port the mechanism, not the numbers** — each port needed its own sweep 🗺️
+
+> Elegant theory ≠ robust code. A one-line guard bridges the gap. ✂️
+
+???
+0:31–0:33 — Read lessons 2 and 3 slowly; they are the two corrections this
+session produced. Then move to discussion.
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# 💬 Discussion &amp; Q&amp;A
+
+### Where could silent stagnation be hiding in *your* solver?
+
+### Is your stopping policy a single check, or a layered stack?
+
+### Would your API let a caller tell *converged* from *stalled*?
+
+???
+0:33–0:36 — Invite answers to the last question in particular: it is the
+cheapest improvement and needs no new math. Thank the audience and take
+questions.
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# 🙏 Thank You
+
+Slides built with Remark.js 📽️ · KaTeX 📐 · Mermaid 🧜 · Nord Theme 🎨
+
+### Stop when progress stops. Report it distinctly. ✅
+</textarea>
+    <script src="../js/remark.min.js"></script>
+    <script src="../katex/katex.min.js" type="text/javascript"></script>
+    <script
+      src="../katex/contrib/auto-render.min.js"
+      type="text/javascript"
+    ></script>
+    <script src="../js/mermaid.min.js"></script>
+    <script type="text/javascript">
+      renderMathInElement(document.getElementById("source"), {
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "$", right: "$", display: false },
+        ],
+      });
+      var slideshow = remark.create({
+        ratio: "16:10",
+        highlightStyle: "tomorrow-night-blue",
+        highlightLines: true,
+        countIncrementalSlides: false,
+        navigation: {
+          scroll: false,
+          touch: true,
+          click: false,
+        },
+      });
+    </script>
+    <script src="../js/mermaid-init.js"></script>
+  </body>
+</html>

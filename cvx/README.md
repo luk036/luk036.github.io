@@ -125,6 +125,7 @@ graph TD
 | [Making Corr-Solver Fast](corr-solver-perf-remark.html)               | Oracle JIT + a bsearch termination bug (Py/C++) |
 | [Normal vs Stable Ellipsoid](normal-vs-stable-remark.html)             | Performance comparison of ellipsoid variants   |
 | [Ell vs EllStable: Runtime](ellalgo-stable-remark.html)                | Normal vs stable across Python, C++ and Rust    |
+| [Stall Guards in Numerical Algorithms](stall-guard-remark.html)        | Stagnation detection: ellalgo → ginger (Py/C++/Rust) |
 | [LDLT factorization](LDLT.html)                                       | Efficient matrix factorization                 |
 | [Preconditioned Krylov subspace methods](krylov-remark.html)          | Linear system solvers                          |
 | [Rust Trait Architecture for Ellipsoid](rust-in-ellipsoid-remark.html)| Generic cutting-plane via trait composition    |

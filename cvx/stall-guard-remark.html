@@ -69,9 +69,9 @@ Python, C++ and Rust — including two surprises we found while porting.
 - Verification across three toolchains
 - Lessons
 
-]
-
 > One mechanism, three languages, **two design corrections**. 🔁
+
+]
 
 ???
 0:01–0:02 — Roadmap: ~8 minutes on the concept, ~6 on ellalgo, ~12 on the
@@ -110,6 +110,7 @@ what differs between libraries.
 
 ### 🏭 Real Implementations
 
+.font-sm[
 | Library | Mechanism | Response |
 | --- | --- | --- |
 | **BELFEM** (FEM) | "Flat-band": residual bit-flat for several iterations | Accept timestep, warn |
@@ -117,6 +118,7 @@ what differs between libraries.
 | **SimpleSolvers.jl** | Opt-in `f_stall_window` | Stop, report no progress |
 | **pySDC** (parallel-in-time) | Stall rule in the multigrid V-cycle | Stop at the FP limit |
 | **Optimizers** | Flat objective plateaus | Short-circuit outer loop |
+]
 
 *Common thread: residual history + windowed comparison + a defined action.* ⚙️
 
@@ -170,7 +172,7 @@ more: an absolute tolerance that is simply unreachable.
 .mermaid[
 
 <pre>
-graph TD
+graph LR
     START["iterate"] --> TOL["1. tolerance\nresidual or step"]
     TOL -->|"met"| DONE["accept solution"]
     TOL -->|"not met"| MAXN["2. max iterations"]
@@ -278,7 +280,7 @@ at the default: on, because the failure mode it prevents is common.
 .mermaid[
 
 <pre>
-graph LR
+graph TD
     RUN["running"] -->|"tsq below tol"| SUCC["Success"]
     RUN -->|"cut infeasible"| INFEAS["Infeasible"]
     RUN -->|"stall guard fires"| STALLED["Stalled"]
@@ -391,6 +393,7 @@ for Discovery #2. Mention that the residual is exactly the same, not
 
 Trace of one degree-28 run (residual after each sweep):
 
+.font-sm[
 | sweep | residual | comment |
 | --- | --- | --- |
 | 10 | $2.32\times10^{-7}$ | dropping |
@@ -400,6 +403,7 @@ Trace of one degree-28 run (residual after each sweep):
 | 14 | $6.09\times10^{-7}$ | equal pair again |
 | 17 | $3.97\times10^{-7}$ | improving again |
 | 19 | $4.01\times10^{-8}$ | the actual floor |
+]
 
 The ellipsoid volume is monotone; a root-finder residual is **not**. 🌀
 
@@ -490,7 +494,7 @@ row: keep it short; each language has deterministic stall fixtures.
 .mermaid[
 
 <pre>
-graph TD
+graph LR
     A["thread t owns a chunk\nof roots"] --> B["reads neighbours\nwithout a barrier"]
     B --> C["its own residual\ncan plateau"]
     C --> D{"other threads\nstill moving?"}
@@ -521,7 +525,7 @@ the guard on the single-threaded atomic path, where the loop owns every slot.
 .mermaid[
 
 <pre>
-graph TD
+graph LR
     Q1{"is the metric\nmonotone?"} -->|"yes"| ONE["one comparison\nlike ellalgo"]
     Q1 -->|"no"| TWO["two consecutive\ncomparisons"]
     ONE --> Q2{"sole writer\nof the state?"}

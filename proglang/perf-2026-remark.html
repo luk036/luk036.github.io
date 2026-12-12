@@ -1,0 +1,491 @@
+<!doctype html>
+<html>
+  <head>
+    <title>One Year of ellalgo: Performance &amp; Code Size</title>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="user-scalable=no,initial-scale=1,maximum-scale=1,minimum-scale=1,width=device-width"
+    />
+    <link rel="stylesheet" type="text/css" href="../katex/katex.min.css" />
+    <link rel="stylesheet" type="text/css" href="../css/spaces.css" />
+    <link rel="stylesheet" type="text/css" href="../css/slides.css" />
+    <link rel="stylesheet" type="text/css" href="../css/nord-dark.css" />
+    <link rel="stylesheet" type="text/css" href="../css/nord-light.css" />
+    <link rel="stylesheet" type="text/css" href="../css/font-nord.css" />
+    <link rel="stylesheet" type="text/css" href="../css/bg-nord.css" />
+    <link rel="stylesheet" type="text/css" href="../css/style.css" />
+  </head>
+  <body>
+    <textarea id="source">
+
+layout: true
+class: typo, typo-selection
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# ⏱️ One Year of ellalgo
+
+## Performance &amp; Code Size Across Three Languages
+
+### Python · C++ · Rust — Dec 2025 vs Dec 2026
+
+**@luk036** · 2026 · 30 min
+
+---
+
+### 📋 Agenda
+
+.pull-left[
+
+**Part 1: The Question** 🎯
+- Three sibling projects
+- What we measured
+- The measurement trap
+
+**Part 2: Python** 🐍
+- End-to-end solves
+- Ell vs EllStable by size
+
+**Part 3: C++** ⚙️
+- Shared harness, xmake
+- Uniform speedups
+
+]
+
+.pull-right[
+
+**Part 4: Rust** 🦀
+- ndarray → custom Arr
+- A mixed result
+
+**Part 5: Code Size** 📏
+- Lines, code, comments
+- Where the growth went
+
+**Part 6: Lessons** 💡
+- What transfers across languages
+- Reproduce &amp; Q&amp;A
+
+]
+
+---
+
+class: nord-light, middle, center
+
+## 🎯 Part 1: The Question
+
+---
+
+### 🧬 Three Siblings, One Year Apart
+
+| Project | Language | Old snapshot | New snapshot | Commits |
+|---|---|---:|---:|---:|
+| `ellalgo` | Python | `e2c7cbd` · 2025-12-10 | `df4aec3` · 2026-12-07 | 96 |
+| `ellalgo-cpp` | C++20 | `e5eb3be` · 2025-12-06 | `e3869b5` · 2026-12-07 | 151 |
+| `ellalgo-rs` | Rust | `df5d1a9` · 2025-12-06 | `bf13368` · 2026-12-05 | 73 |
+
+**Same algorithm. Same idea. Three implementation strategies.**
+
+The question: after one year of refactoring, vectorization, and porting —
+**what did we gain in speed, and what did it cost in code?**
+
+---
+
+### 📐 What We Measured
+
+**Runtime** — wall-clock time per solve and per ellipsoid update.
+
+**Code size** — tracked source lines, executable code, comments, files.
+
+For every speedup number:
+
+$$S = \frac{t_{\text{old}}}{t_{\text{new}}}$$
+
+and for a family of $n$ workloads:
+
+$$S_g = \exp\!\left(\frac{1}{n}\sum_{i=1}^{n}\ln S_i\right)$$
+
+We also tracked **solver iteration counts**, so an algorithmic change is not
+mistaken for a faster inner loop.
+
+---
+
+### 🔬 Methodology: Pair, Alternate, Repeat
+
+.mermaid[
+<pre>
+flowchart LR
+    A["Checkout old snapshot"] --> C["Build both with the same toolchain"]
+    B["Checkout new snapshot"] --> C
+    C --> D["Run alternately: old, new, old, new"]
+    D --> E["Per-round ratio old/new"]
+    E --> F["Median + iteration-count check"]
+</pre>
+]
+
+- **Python:** both packages loaded in one process; old imported as `ellalgo_old`.
+- **C++:** one shared harness, two xmake targets: `bench_old`, `bench_new`.
+- **Rust:** one harness per tree (the array API changed), both via `cargo --release`.
+
+Every comparison used the **same compiler and flags** on both sides.
+
+**Toolchains:** CPython 3.14.2 + numpy 2.4.2 · MSVC 14.51 / xmake 3.1.2 · Rust 1.100.0 / cargo release
+
+---
+
+### ⚠️ The Measurement Trap
+
+Our first Python run said the new version was **3× slower**.
+
+It was not.
+
+- Whole processes landed in a low-clock or busy state.
+- A 5× slowdown hit every workload in one process at once.
+- The effect vanished when old and new ran back-to-back.
+
+**Fix:** pair the versions, alternate the order, burn in the CPU, and take the
+median of per-round ratios.
+
+> Cross-process benchmarking without pairing can invent a regression.
+
+---
+
+class: nord-light, middle, center
+
+## 🐍 Part 2: Python ellalgo
+
+---
+
+### 🏁 Python: End-to-End Solves
+
+| Workload | Old | New | Speedup |
+|---|---:|---:|---:|
+| `example1` (25 it) | 0.29 ms | 0.26 ms | 1.12× |
+| LMI lazy (281 it) | 9.47 ms | 9.12 ms | 1.03× |
+| profit, Ell (83 it) | 1.01 ms | 0.94 ms | 1.08× |
+| quasicvx (83 it) | 0.94 ms | 0.84 ms | 1.12× |
+| EVP LMI m=5 / m=12 | 33 / 163 ms | 33 / 161 ms | ~1.01× |
+| lowpass parallel (n=32) | 1269 ms | 469 ms | **2.72×** |
+| lowpass single (n=32) | 2583 ms | 982 ms | **2.63×** |
+
+Iteration counts were identical, except lowpass parallel (+0.6%).
+
+---
+
+### 📈 Python: Ell vs EllStable by Dimension
+
+| Core update | n=4 | n=16 | n=32 | n=64 |
+|---|---:|---:|---:|---:|
+| `Ell` central | 1.26× | 1.24× | — | 1.15× |
+| `Ell` bias | 1.22× | 1.21× | — | 1.14× |
+| `EllStable` central | **0.62×** | 1.94× | 3.80× | **7.58×** |
+| `EllStable` bias | **0.62×** | 1.92× | 3.78× | 7.54× |
+
+`Ell` is uniformly faster. `EllStable` is a **size-dependent trade-off**.
+
+The same split appears end-to-end: 2-D profit problems using `EllStable`
+went from 0.97 ms to 1.74 ms (**0.56×**), while large-dimensional updates
+won by up to 7.6×.
+
+---
+
+### 🧩 Python: Why the Split?
+
+.mermaid[
+<pre>
+flowchart LR
+    S["Problem size n"] --> Q{"n small?"}
+    Q -->|yes| A["numpy slice overhead dominates"]
+    Q -->|no| B["Vectorized slices win"]
+    A --> R["Old scalar loops were faster"]
+    B --> V["1.9x to 7.6x faster"]
+</pre>
+]
+
+The 0.8 release vectorized `EllStable._update_core` and pre-allocated scratch
+buffers. That was the right call for medium and large problems, but the
+changelog already accepted a small-$n$ regression.
+
+**Lesson:** optimization is a curve, not a constant.
+
+---
+
+class: nord-light, middle, center
+
+## ⚙️ Part 3: C++ ellalgo-cpp
+
+---
+
+### 🚀 C++: End-to-End Solves
+
+| Workload | Old | New | Speedup |
+|---|---:|---:|---:|
+| profit, Ell | 25.6 µs | 16.8 µs | 1.52× |
+| profit, EllStable | 32.4 µs | 19.0 µs | **1.71×** |
+| profit rb, Ell / EllStable | 31.3 / 38.4 µs | 21.8 / 24.2 µs | 1.43× / 1.60× |
+| profit q, Ell / EllStable | 11.7 / 14.2 µs | 8.5 / 9.3 µs | 1.37× / 1.52× |
+| LMI lazy / old | 74.6 / 92.4 µs | 49.4 / 63.4 µs | 1.51× / 1.46× |
+| lowpass parallel / single | 73.4 / 115.6 ms | 52.2 / 81.4 ms | 1.39× / 1.42× |
+
+Geometric mean: **1.49×** — and every workload is faster.
+
+---
+
+### 🧱 C++: Core Updates
+
+.font-sm[
+| Core update (400 updates) | Old | New | Speedup |
+|---|---:|---:|---:|
+| `Ell` n=4 | 65.9 µs | 19.2 µs | **3.44×** |
+| `Ell` n=16 | 187.5 µs | 91.2 µs | 2.05× |
+| `Ell` n=64 | 2575 µs | 1154 µs | 2.23× |
+| `EllStable` n=4 | 98.0 µs | 31.1 µs | **3.15×** |
+| `EllStable` n=16 | 272.4 µs | 137.4 µs | 1.99× |
+| `EllStable` n=32 | 804.6 µs | 474.4 µs | 1.70× |
+| `EllStable` n=64 | 3024 µs | 1798 µs | 1.68× |
+]
+
+Geometric mean over all 17 C++ workloads: **1.76×**.
+
+The key commit: drop `std::valarray` temporaries, pre-allocate scratch
+buffers, and use a flat-vector `Matrix` with strided views.
+
+---
+
+### ✅ C++: Verified with xmake
+
+**Same harness, two targets, same MSVC 14.51 release flags.**
+
+```bash
+xmake f -m release -y
+xmake -y
+xmake test -v
+```
+
+| Tree | doctest cases | Assertions |
+|---|---:|---:|
+| Old | 81 | 273 |
+| New | 140 | 512 |
+
+No `--native`/AVX2: the numbers reflect a portable release build, not a
+machine-tuned one.
+
+---
+
+class: nord-light, middle, center
+
+## 🦀 Part 4: Rust ellalgo-rs
+
+---
+
+### 🦀 Rust: Small and Medium Problems Win
+
+| Workload | Old | New | Speedup |
+|---|---:|---:|---:|
+| profit, Ell | 24.7 µs | 10.2 µs | **2.43×** |
+| profit, EllStable | 27.4 µs | 12.3 µs | 2.23× |
+| profit rb, Ell / EllStable | 29.9 / 31.0 µs | 13.4 / 16.1 µs | 2.24× / 1.92× |
+| profit q, Ell / EllStable | 11.3 / 12.6 µs | 6.1 / 6.9 µs | 1.86× / 1.83× |
+| Ell update n=4 / n=16 / n=64 | 87.6 / 157 / 1098 µs | 18.5 / 89.6 / 1140 µs | 4.73× / 1.77× / 0.96× |
+| EllStable update n=4 / n=16 / n=32 / n=64 | 85 / 301 / 982 / 3903 µs | 29.6 / 191 / 739 / 3199 µs | 2.86× / 1.59× / 1.33× / 1.22× |
+
+Geometric means: profit **2.07×**, updates up to n=32 **2.19×**.
+
+---
+
+### 🦀 Rust: The Large-n Reversal
+
+| Workload | Old | New | Speedup | Iterations |
+|---|---:|---:|---:|---:|
+| ellipsoid n=10 | 17.6 µs | 8.1 µs | 2.18× | 45 / 45 |
+| ellipsoid n=50 | 730 µs | 799 µs | 0.92× | 408 / 443 |
+| ellipsoid n=100 | 7.18 ms | 8.83 ms | **0.81×** | 1124 / 1122 |
+
+The cause is a deliberate dependency change:
+
+- Old: `ndarray` — uses optimized matrixmultiply/SIMD kernels at large $n$.
+- New: custom flat `Arr` — far less overhead at small/medium $n$, plain loops
+  at large $n$.
+
+**Lowpass is not comparable:** old stops at **0 iterations** (center judged
+feasible); new runs **12,515 iterations**. That is a correctness/behaviour
+change, not a slowdown.
+
+---
+
+### 🦀 Rust: Verification with cargo
+
+**Version-specific harnesses, identical workload logic.**
+
+```bash
+cargo test --release --all-features --workspace
+cargo build --release --example perf_compare
+```
+
+| Tree | Unit | Integration | Doctests |
+|---|---:|---:|---:|
+| Old | 78 | 0 | 32 |
+| New | 154 | 68 | 30 (4 ignored) |
+
+All passed. The old crate had no benches directory; the new crate adds
+criterion benches, examples, and integration tests.
+
+---
+
+class: nord-light, middle, center
+
+## 📏 Part 5: Code Size
+
+---
+
+### 📊 Code Size: Three Projects
+
+Tracked source only. “Code” excludes comments, doc comments, and blanks.
+
+| Project | Physical lines | Executable code | Comments | Files |
+|---|---:|---:|---:|---:|
+| Python | 6,503→11,053 (+70%) | 2,496→5,128 (+105%) | 3,204→4,396 (+37%) | 44→73 |
+| C++ | 7,040→9,794 (+39%) | 3,570→5,267 (+48%) | 2,682→3,446 (+29%) | 57→69 |
+| Rust | 5,045→10,350 (+105%) | 2,835→7,423 (+162%) | 1,837→1,902 (+4%) | 22→50 |
+
+All three grew. **Executable code grew faster than comments in every case.**
+
+Counts: tokei 12.1.2 + scc 4.0.0; docstrings and doc comments count as
+comments, not code. C++ excludes a stray root experiment file.
+
+---
+
+### 🧭 Where the Growth Went
+
+| Project | Library | Tests | Benchmarks | New areas |
+|---|---:|---:|---:|---|
+| Python | `src` +25% lines / +52% code | +110% lines | +187% lines | demo, paper, docs examples |
+| C++ | headers +37% code; `source` −17% | +39% code | +166% code | — |
+| Rust | `src` +100% code | 10 new files | 2 new benches | 3 examples |
+
+Common pattern:
+
+- **Library code grew**, but tests and benchmarks grew faster.
+- New directories appeared: Python `demo/` and `paper/`; Rust `tests/`,
+  `examples/`, `benches/`.
+- Comment volume grew much more slowly than code in all three; Rust's was
+  nearly flat (+3.5%).
+
+---
+
+### 📉 Comment Density Fell
+
+| Project | Comments / physical lines |
+|---|---:|
+| Python | 49.3% → 39.8% |
+| C++ | 38.1% → 35.2% |
+| Rust | 36.4% → 18.4% |
+
+The Rust crate nearly doubled in code while keeping doc-comment volume almost
+unchanged. That is not necessarily bad — but it changes the maintenance mix.
+
+**Code is not just what runs; it is also what must be reviewed.**
+
+---
+
+class: nord-light, middle, center
+
+## 💡 Part 6: Lessons
+
+---
+
+### 🎓 Five Things That Transfer
+
+> The best result is not one number; it is a curve you understand.
+
+.pull-left[
+
+**1. Pair the versions.**
+Whole-machine drift can fake a 3× regression.
+
+**2. Report iterations.**
+A “speedup” may be an earlier stop, and a “regression” may be extra work.
+
+**3. Optimization is size-dependent.**
+Python `EllStable` wins 7.6× at n=64 and loses at n=2–4.
+
+]
+
+.pull-right[
+
+**4. Dependencies are a trade-off.**
+Rust dropped `ndarray`: +4.7× at n=4, −20% at n=100.
+
+**5. Verify with the real toolchain.**
+xmake and cargo tests caught builds we would have missed.
+
+]
+
+
+---
+
+### 🛠️ Reproduce the Comparison
+
+```bash
+# Python: paired in-process benchmarks
+pytest --cov=ellalgo --cov-report term-missing
+
+# C++: shared harness, two xmake targets
+xmake f -m release -y --benchmarks=y
+xmake -y
+xmake test -v
+
+# Rust: version-specific harnesses
+cargo test --release --all-features --workspace
+cargo build --release --example perf_compare
+```
+
+All benchmarks used the same machine, compiler, and release flags on both
+sides of each comparison.
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# 🙋 Thank You!
+
+### Questions &amp; Discussion
+
+**Q&amp;A**
+
+**GitHub:** `github.com/luk036`
+
+**Projects:** `ellalgo` · `ellalgo-cpp` · `ellalgo-rs`
+
+    </textarea>
+    <script src="../js/remark.min.js"></script>
+    <script src="../katex/katex.min.js" type="text/javascript"></script>
+    <script src="../katex/contrib/auto-render.min.js" type="text/javascript"></script>
+    <script src="../js/mermaid.min.js"></script>
+    <script type="text/javascript">
+      renderMathInElement(document.getElementById('source'), {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+        ],
+      });
+      var slideshow = remark.create({
+        ratio: '16:10',
+        highlightStyle: 'tomorrow-night-blue',
+        highlightLines: true,
+        countIncrementalSlides: false,
+        navigation: {
+          scroll: false,
+          touch: true,
+          click: false,
+        },
+      });
+    </script>
+    <script src="../js/mermaid-init.js"></script>
+  </body>
+</html>

@@ -1,0 +1,533 @@
+<!doctype html>
+<html>
+  <head>
+    <title>✍️ Write Once for Both — Direction &amp; Axis Templates in Rectilinear EDA</title>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+      content="user-scalable=no,initial-scale=1,maximum-scale=1,minimum-scale=1,width=device-width" />
+    <link rel="stylesheet" type="text/css" href="../katex/katex.min.css" />
+    <link rel="stylesheet" type="text/css" href="../css/spaces.css" />
+    <link rel="stylesheet" type="text/css" href="../css/slides.css" />
+    <link rel="stylesheet" type="text/css" href="../css/nord-dark.css" />
+    <link rel="stylesheet" type="text/css" href="../css/nord-light.css" />
+    <link rel="stylesheet" type="text/css" href="../css/font-nord.css" />
+    <link rel="stylesheet" type="text/css" href="../css/bg-nord.css" />
+    <link rel="stylesheet" type="text/css" href="../css/style.css" />
+  </head>
+  <body>
+    <textarea id="source">
+layout: true
+class: typo, typo-selection
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# ✍️ Write Once for Both
+### *Direction &amp; Axis Templates in Rectilinear EDA*
+
+**Python 🐍 · C++ ⚡ · Rust 🦀**
+
+@luk036 👨‍💻 · 2026 📅
+
+---
+
+### 📋 Agenda
+
+1. **The duplication trap** 🪞 (3 min)
+2. **One template, x as the model** 🧩 (4 min)
+3. **Python: the reference implementation** 🐍 (4 min)
+4. **C++: templates and direction flags** ⚡ (4 min)
+5. **Rust: the polyglot mirror** 🦀 (4 min)
+6. **`nnsplace-rs`: the Rust port** 🏗️ (5 min)
+7. **Convention tests and pitfalls** ✅ (3 min)
+8. **Takeaways** 🎯 (3 min)
+
+> 🎯 **Theme:** if the operation is symmetric, the *code* should be too.
+
+---
+
+### 🪞 The duplication trap
+
+Every rectilinear operation has a mirror image: $x \leftrightarrow y$, horizontal $\leftrightarrow$ vertical.
+
+.pull-left[
+.mermaid[
+<pre>
+graph TD
+    A["x implementation"] --> C["copy-paste drift"]
+    B["y implementation"] --> C
+    C --> D["two bugs, two fixes"]
+    C --> E["2x maintenance"]
+    style A fill:#ffcdd2,stroke:#c62828,stroke-width:3px
+    style B fill:#ffcdd2,stroke:#c62828,stroke-width:3px
+    style C fill:#fff9c4,stroke:#f57f17,stroke-width:3px
+    style D fill:#ffccbc,stroke:#bf360c,stroke-width:3px
+    style E fill:#ffccbc,stroke:#bf360c,stroke-width:3px
+</pre>
+]
+    
+]
+.pull-right[
+```python
+def create_xmono(lst):
+    ...  # partition, sort ascending, concatenate
+
+def create_ymono(lst):
+    ...  # the same body, copied and hand-edited
+```
+
+The copies drift in the **comparator sign**, the **tie-break**, and the **edge cases**.
+
+]
+
+
+---
+
+### 🧩 The rule: one template, x is the model
+
+Let the direction key be a coordinate projection:
+
+$$ d_x(p) = (p_x, p_y), \qquad d_y(p) = (p_y, p_x) = d_x(T(p)), \qquad T(x,y) = (y,x) $$
+
+- Implement the operation **once**, parameterized by $d$ (and, where needed, a comparator).
+- The **x-direction is the model**: source order, docstrings and tests start with x.
+- The $x$ / $y$ variants are **thin wrappers** that only supply the key.
+- For placement, the direction is an axis index: `axis = 0` (x) runs before `axis = 1` (y).
+
+.mermaid[
+<pre>
+graph LR
+    T["template: one body\nparameterized by direction"] --> X["x wrapper\nkey = (x, y)"]
+    T --> Y["y wrapper\nkey = (y, x)"]
+    X --> R["same result\nx is the model"]
+    Y --> R
+    style T fill:#fff9c4,stroke:#f57f17,stroke-width:3px
+    style X fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+    style Y fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+    style R fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px
+</pre>
+]
+
+---
+
+### 🧱 Anatomy of a direction template
+
+```python
+def create_mono_rpolygon(lst, dir, cmp):
+    leftmost  = min(lst, key=dir)
+    rightmost = max(lst, key=dir)
+    is_anticlockwise = cmp(dir(leftmost)[1], dir(rightmost)[1])
+    # ... one partition + two sorts ...
+    return lst1 + lst2, is_anticlockwise
+
+def create_xmono_rpolygon(lst):
+    return create_mono_rpolygon(
+        lst, lambda p: (p.xcoord, p.ycoord), lambda a, b: a < b
+    )
+
+def create_ymono_rpolygon(lst):
+    return create_mono_rpolygon(
+        lst, lambda p: (p.ycoord, p.xcoord), lambda a, b: a > b
+    )
+```
+
+Only the **key** and the **comparator sign** change. The body exists once.
+
+---
+
+### 🧭 Why x must be the model
+
+> 📐 **Rule of thumb:** if the bodies differ only by `(x, y)` ↔ `(y, x)`, they are one body.
+
+.pull-left[
+**Structural reasons**
+- One partition / sort body 🧱
+- The orientation flag is a by-product 🔁
+- Tie-break lives in the key tuple 🎯
+- x first in source order and doctests 📖
+- The y variant is a **transpose**, not a rewrite 🪞
+]
+.pull-right[
+**Practical reasons**
+- A reviewer diffs one body, not two 👀
+- A port copies one algorithm, not two 🌍
+- A new axis is a parameter, not a fork 🧩
+- The test compares wrapper vs template ✅
+]
+
+
+---
+
+### 🚫 What “write once” is *not*
+
+- **Genuine asymmetry** stays local: the DSP/SRAM reserved column applies only to axis `0`.
+  ```rust
+  if axis == 0 && pos == reserved_col { continue; }
+  ```
+- **Type-level mirrors** stay separate: `HSegment` / `VSegment` are distinct types, not an x/y body pair.
+- **Don’t force it**: if two bodies genuinely diverge, a template would hide the difference.
+- **Tiny bodies**: if the shared body is one or two lines, duplicating the x and y terms can be simpler; don’t add a template for a trivial expression.
+- **Don’t hide state**: a gate that updates occupancy is still a single body — see the stale-update pitfall later.
+
+> ⚖️ **Guideline:** share the algorithm, branch the genuine constraint.
+
+---
+
+class: nord-light, middle, center
+
+## 🌍 One Rule, Three Languages
+
+---
+
+### 🏗️ The polyglot family
+
+.mermaid[
+<pre>
+graph TD
+    PY["physdes-py 🐍\nnnsplace-py 🐍"] --> R["one template\nx is the model"]
+    CPP["physdes-cpp ⚡\nnnsplace-cpp ⚡"] --> R
+    RS["physdes-rs 🦀\nnnsplace-rs 🦀"] --> R
+    style PY fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+    style CPP fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+    style RS fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+    style R fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px
+</pre>
+]
+
+.font-sm[
+| Repository | Language | Role |
+| --- | --- | --- |
+| `physdes-py` | Python | reference implementation |
+| `physdes-cpp` | C++20 | performance mirror |
+| `physdes-rs` | Rust | polyglot mirror |
+| `nnsplace-cpp` | C++20 | placement / routing engine |
+| `nnsplace-rs` | Rust | placement / routing port |
+]
+
+---
+
+### 🐍 Python: five direction pairs
+
+| Template | x wrapper | y wrapper |
+| --- | --- | --- |
+| `create_mono_rpolygon` | `create_xmono_rpolygon` | `create_ymono_rpolygon` |
+| `rpolygon_is_monotone` | `rpolygon_is_xmonotone` | `rpolygon_is_ymonotone` |
+| `rpolygon_make_monotone_hull` | `rpolygon_make_xmonotone_hull` | `rpolygon_make_ymonotone_hull` |
+| `create_mono_polygon` | `create_xmono_polygon` | `create_ymono_polygon` |
+| `polygon_is_monotone` | `polygon_is_xmonotone` | `polygon_is_ymonotone` |
+
+**Audit result:** all five already delegate to a shared template.
+
+**One inconsistency fixed:** in `polygon.py` the y wrapper was defined before the x wrapper, and the template doctest used the y key. Reordered and re-modelled on x.
+
+---
+
+### 🐍 Python: what the audit added
+
+```python
+def test_create_mono_rpolygon_is_direction_template():
+    S = [Point(x, y) for x, y in coords]
+    assert create_xmono_rpolygon(S) == create_mono_rpolygon(
+        S, lambda pt: (pt.xcoord, pt.ycoord), lambda a, b: a < b
+    )
+    assert create_ymono_rpolygon(S) == create_mono_rpolygon(
+        S, lambda pt: (pt.ycoord, pt.xcoord), lambda a, b: a > b
+    )
+```
+
+- Five regression tests: one per direction pair.
+- Each asserts **wrapper == template** for the documented key.
+- Verification: **651 tests passed**, black / isort / flake8 clean.
+
+---
+
+### ⚡ C++: the same five templates
+
+| Template | x wrapper | y wrapper |
+| --- | --- | --- |
+| `create_mono_rpolygon` | `create_xmono_rpolygon` | `create_ymono_rpolygon` |
+| `rpolygon_is_monotone` | `rpolygon_is_xmonotone` | `rpolygon_is_ymonotone` |
+| `rpolygon_make_monotone_hull` | `rpolygon_make_xmonotone_hull` | `rpolygon_make_ymonotone_hull` |
+| `create_mono_polygon` | `create_xmono_polygon` | `create_ymono_polygon` |
+| `polygon_is_monotone` | `polygon_is_xmonotone` | `polygon_is_ymonotone` |
+
+- `rpolygon_cut.cpp` and `DMEAlgorithm::build_merging_tree` use a single `vertical: bool` body.
+- `physdes-cpp` was already compliant; only documentation was added.
+
+---
+
+### ⚡ C++: one violation, found and fixed
+
+In `nnsplace-cpp/source/global_routing.cpp` the congestion counter had two copies:
+
+```cpp
+void count_horizontal_run(H& h, int row, int x1, int x2) { ... }
+void count_vertical_run(V& v, int col, int y1, int y2) { ... }  // same body
+```
+
+Unified into one body; the y call is just the transposed map / index / range:
+
+```cpp
+void count_run(Maps& maps, int line_index, int start, int end) {
+    const auto first = std::min(start, end);
+    const auto last  = std::max(start, end);
+    for (auto k = first; k < last; ++k) ++maps[line_index][k];
+}
+```
+
+Verification: **38 test cases, 24,963 assertions passed**; clang-format clean.
+
+---
+
+### 🦀 Rust: `physdes-rs` already mirrors the rule
+
+| Template | x wrapper | y wrapper |
+| --- | --- | --- |
+| `create_mono_polygon` | `create_xmono_polygon` | `create_ymono_polygon` |
+| `polygon_is_monotone` | `polygon_is_xmonotone` | `polygon_is_ymonotone` |
+| `create_mono_rpolygon` | `create_xmono_rpolygon` | `create_ymono_rpolygon` |
+| `rpolygon_is_monotone` | `rpolygon_is_xmonotone` | `rpolygon_is_ymonotone` |
+| `rpolygon_make_monotone_hull` | `rpolygon_make_xmonotone_hull` | `rpolygon_make_ymonotone_hull` |
+
+- Direction-aware one-off algorithms use `vertical: bool` (`rpolygon_cut_*`, `build_merging_tree`).
+- Audit result: compliant; a **Direction Template Convention** note was added to `AGENTS.md`.
+
+---
+
+### 🔍 Beyond monotone: other direction-symmetric code
+
+| Operation | Current shape | Verdict |
+| --- | --- | --- |
+| HPWL / wire-length sum | `cost(...,0) + cost(...,1)` | ➖ tiny body; explicit x/y |
+| Congestion run count | `count_horizontal` + `count_vertical` | ✅ one `count_run` |
+| DME merging tree | `vertical: bool` | ✅ one body |
+| Rectilinear cut | `vertical: bool` + pointer choreography | ⚠️ local branches |
+| `HSegment` / `VSegment` | distinct types | ➖ type-level mirror |
+| Collinear cleanup | same-x / same-y cases | ➖ one body |
+
+---
+
+### 🏗️ `nnsplace-rs`: the Rust placement engine
+
+.mermaid[
+<pre>
+graph TD
+    CFG["placement_cfg\nNnsConfig"] --> PL["placement\nNnsPlacer · FlowGraph"]
+    MATCH["matching\nHungarian"] --> PL
+    SOLVER["solver\nparametric Howard"] --> PL
+    RW["readwrite\nnode-link JSON"] --> PL
+    PL --> GR["global_routing\nroute · congestion · SVG"]
+    style CFG fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+    style MATCH fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+    style SOLVER fill:#fff9c4,stroke:#f57f17,stroke-width:3px
+    style RW fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+    style PL fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px
+    style GR fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px
+</pre>
+]
+
+- Repository: **https://github.com/luk036/nnsplace-rs**
+- Modules: config, placement, matching, parametric solver, readers, routing.
+- **22 tests** (placement, directed netlists, global routing) + example.
+- Mirrors the Python package and the C++ library.
+
+---
+
+### 🧩 The axis template in `nnsplace-rs`
+
+```rust
+pub fn optimize(&mut self, place: &mut Placement, max_iters: usize) -> (usize, Coord) {
+    // ...
+    self.optimize_axis(place, 0);   // x is the model
+    self.optimize_axis(place, 1);   // y is the mirror
+    // ...
+}
+```
+
+The same pattern appears in the port:
+
+- `apply_howard(place, axis)`, `legalize_modules(place, axis)`, `choose_nearest_iopad_vp(place, vp, axis)`.
+- `count_run(maps, line, start, end)` serves horizontal and vertical runs.
+- `build_congestion_maps` derives both maps in one loop.
+
+> 🔁 **Axis 0 first, axis 1 second** — in code, tests, and documentation.
+
+---
+
+### 🐛 A subtle bug the gate exposed
+
+The occupancy gate counts cells per line:
+
+$$ g(p_{\text{old}}, p_{\text{new}}) = [1 \le p_{\text{new}} \le \text{grid}] \;\land\; [\text{count}[p_{\text{new}}] < \text{line}] $$
+
+It relies on the invariant:
+
+$$ \#\{\,v : p_v = c\,\} = \text{count}[c] $$
+
+```rust
+// stale: `du` is captured once per node
+let du = dist[utx];
+for &(vtx, w) in &arcs[utx] {
+    if du < dist[vtx] - w && gate(du, new) { /* ... */ }
+}
+
+// fresh: the gate sees the current position
+for &(vtx, w) in &arcs[utx] {
+    let du = dist[utx];
+    if du < dist[vtx] - w && gate(du, new) { /* ... */ }
+}
+```
+
+The stale version corrupted the counts (negative entries, 45-cell buckets). The port uses a local solver that re-reads the distance per edge.
+
+---
+
+### 🌀 Zero-cost self-loops are not harmless
+
+The flow graph keeps a self-loop for every non-pad module — useful for wire-length accounting.
+
+But a zero-cost self-loop is a zero cycle in the policy graph:
+
+.mermaid[
+<pre>
+graph LR
+    V["module v"] -->|"cost 0"| V
+    V -->|"real edge"| W["module w"]
+    style V fill:#fff9c4,stroke:#f57f17,stroke-width:3px
+    style W fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+</pre>
+]
+
+- Keep self-loops in `FlowGraph` ✅
+- Exclude them from the solver arc skeleton ✅
+- The objective is unchanged; the negativity assertion is not upset.
+
+> 🎯 **Lesson:** separate the *model* graph from the *optimizer* graph.
+
+---
+
+### ✅ Testing the convention, not just the result
+
+**Python**
+```python
+assert create_xmono_rpolygon(S) == create_mono_rpolygon(
+    S, x_key, lt
+)
+assert create_ymono_rpolygon(S) == create_mono_rpolygon(
+    S, y_key, gt
+)
+```
+
+**Rust**
+```rust
+let mut visited = Vec::new();
+// ...
+assert_eq!(visited, vec![0, 1]);
+```
+
+- A convention without a test is a comment.
+- Compare **wrapper vs template** for the documented key.
+- Assert the **order**: axis `0` before axis `1`.
+
+---
+
+### 🧾 Checklist for a new rectilinear operation
+
+1. **Name the template** — `*_mono_*`, `*_is_monotone`, `*_run`, `*_with_axis`.
+2. **Write the x model first** — source order and docstring examples use x.
+3. **Add thin wrappers** — only the direction key (and comparator sign).
+4. **Test the pair** — wrapper output equals template output.
+5. **Branch genuine constraints locally** — e.g. `axis == 0` for the reserved column.
+
+> 📌 **If step 3 needs a body, the abstraction is wrong.**
+
+---
+
+### 📊 Scorecard
+
+| Repository | Language | Verdict | Action |
+| --- | --- | --- | --- |
+| `physdes-py` | Python | ✅ compliant | document + 5 regression tests |
+| `physdes-cpp` | C++ | ✅ compliant | document |
+| `nnsplace-cpp` | C++ | ⚠️ 1 violation | unified `count_run` + document |
+| `physdes-rs` | Rust | ✅ compliant | document |
+| `nnsplace-rs` | Rust | ✅ compliant | axis templates throughout |
+
+**Net result:** one algorithm body per operation; the y direction is a key, not a fork.
+
+---
+
+### 🎓 Lessons learned
+
+- **x first is not cosmetic** — it fixes the reference for reviewers, tests and ports.
+- **The comparator sign is part of the key** — `(x, y)` with `<` vs `(y, x)` with `>`.
+- **Test the template**, not just the wrapper’s output.
+- **Stateful gates expose stale updates** — re-read the current value.
+- **Zero-cost edges can still be cycles** — separate model and optimizer graphs.
+- **Don’t over-abstract** — genuine asymmetries should remain local branches.
+
+---
+
+class: nord-light, middle, center
+
+## 🎯 Takeaways
+
+---
+
+### 🎯 Five things to remember
+
+1. **Symmetric operations deserve symmetric code.** 🪞
+2. **Write the x model once; derive y by key / transpose.** 🧩
+3. **For placement: axis 0 first, axis 1 second.** 🔁
+4. **A convention is only real when a test enforces it.** ✅
+5. **The payoff is a faithful port with one body per operation.** 🌍
+
+$$ \text{one template} \;+\; \text{two keys} \;\gg\; \text{two drifting copies} $$
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# 🙏 Thank You!
+
+*Questions?*
+
+**Repositories:**
+- 🐍 https://github.com/luk036/physdes-py
+- ⚡ https://github.com/luk036/physdes-cpp
+- 🦀 https://github.com/luk036/physdes-rs
+- 🏗️ https://github.com/luk036/nnsplace-rs
+
+**Slides:** https://luk036.github.io/phys_des/template-recti-remark.html
+
+> ✍️ **“Write the x model once. The y model is a point of view.”**
+    </textarea>
+    <script src="../js/remark.min.js"></script>
+    <script src="../katex/katex.min.js" type="text/javascript"></script>
+    <script src="../katex/contrib/auto-render.min.js" type="text/javascript"></script>
+    <script src="../js/mermaid.min.js"></script>
+    <script type="text/javascript">
+      renderMathInElement(document.getElementById('source'), {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+        ],
+      });
+      var slideshow = remark.create({
+        ratio: '16:10',
+        highlightStyle: 'tomorrow-night-blue',
+        highlightLines: true,
+        countIncrementalSlides: false,
+        navigation: {
+          scroll: false,
+          touch: true,
+          click: false,
+        },
+      });
+    </script>
+    <script src="../js/mermaid-init.js"></script>
+  </body>
+</html>

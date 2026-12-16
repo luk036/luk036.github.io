@@ -1,0 +1,483 @@
+<!doctype html>
+<html>
+  <head>
+    <title>One Year of physdes: Performance &amp; Code Size</title>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="user-scalable=no,initial-scale=1,maximum-scale=1,minimum-scale=1,width=device-width"
+    />
+    <link rel="stylesheet" type="text/css" href="../katex/katex.min.css" />
+    <link rel="stylesheet" type="text/css" href="../css/spaces.css" />
+    <link rel="stylesheet" type="text/css" href="../css/slides.css" />
+    <link rel="stylesheet" type="text/css" href="../css/nord-dark.css" />
+    <link rel="stylesheet" type="text/css" href="../css/nord-light.css" />
+    <link rel="stylesheet" type="text/css" href="../css/font-nord.css" />
+    <link rel="stylesheet" type="text/css" href="../css/bg-nord.css" />
+    <link rel="stylesheet" type="text/css" href="../css/style.css" />
+  </head>
+  <body>
+    <textarea id="source">
+
+layout: true
+class: typo, typo-selection
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# ⏱️ One Year of physdes
+
+## Performance &amp; Code Size
+
+### Python · C++ · Rust — Dec 2025 vs Dec 2026
+
+**@luk036** · 2026 · 30 min
+
+---
+
+### 📋 Agenda
+
+.pull-left[
+
+**Part 1: Method** 🎯 · ~4 min
+- Three implementations
+- What we measured
+- Measurement traps
+
+**Part 2: Python** 🐍 · ~5 min
+- Steiner and routing
+- DME and polygon area
+
+**Part 3: C++** ⚙️ · ~6 min
+- xmake verification
+- Scaling and router crossover
+
+]
+
+.pull-right[
+
+**Part 4: Rust** 🦀 · ~5 min
+- cargo verification
+- One big win, many flat lines
+
+**Part 5: Synthesis** 💡 · ~8 min
+- Code-size map
+- Lessons and reproduction
+
+**Q&amp;A** · ~2 min
+
+]
+
+---
+
+class: nord-light, middle, center
+
+## 🎯 Part 1: Method
+
+---
+
+### 🧬 Three Siblings, One Year Apart
+
+| Project | Language | Old snapshot | New snapshot |
+|---|---|---|---|
+| `physdes-py` | Python 3.14 | `975a3be` · 2025-12-10 | `651dfcd` · 2026-12-04 |
+| `physdes-cpp` | C++20 | `be913cd` · 2025-12-11 | `5deafea` · 2026-12-09 |
+| `physdes-rs` | Rust | `80385312` · 2025-11-29 | `61e7b7f` · 2026-12-05 |
+
+Same physical-design ideas, three implementation strategies.
+
+The question: **what got faster, by how much, and what did it cost in code?**
+
+---
+
+### 📐 What We Measured
+
+**Runtime** — median wall-clock time per operation, swept across sizes.
+
+**Code size** — executable lines, comments, and files via `tokei` and `scc`.
+
+For every speedup number:
+
+$$S = \frac{t_{\text{old}}}{t_{\text{new}}}$$
+
+We report the **shape of the curve**, not just one peak number:
+
+- Steiner forest: 8×8 → 16×16 → 32×32
+- DME: 8 → 64 → 256 → 1024 sinks
+- Router: 64 → 128 → 256 → 512 terminals
+
+---
+
+### 🔬 Methodology: Pair, Alternate, Repeat
+
+.mermaid[
+<pre>
+flowchart LR
+    A["Old commit"] --> C["Same toolchain and flags"]
+    B["New commit"] --> C
+    C --> D["Interleaved runs: old, new, old, new"]
+    D --> E["Median old/new ratio"]
+    E --> F["Check scaling and code size"]
+
+    style A fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+    style B fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px
+    style C fill:#fff3e0,stroke:#e65100,stroke-width:3px
+    style D fill:#f3e5f5,stroke:#7b1fa2,stroke-width:3px
+    style E fill:#e0f2f1,stroke:#00695c,stroke-width:3px
+    style F fill:#fce4ec,stroke:#ad1457,stroke-width:3px
+</pre>
+]
+
+- **Python:** both revisions under the same CPython 3.14.2, four interleaved runs.
+- **C++:** xmake release; both sides rebuilt with `/GL` + `/LTCG`.
+- **Rust:** cargo release; final runs pinned to one CPU core at high priority.
+
+---
+
+### ⚠️ The Measurement Trap
+
+**Python:** the old revision shipped active `icecream` debug prints.
+With printing enabled, DME 1024 took **4.6–11.4 s**; with printing disabled, **~65 ms**.
+We disabled it on both sides to measure algorithmic work.
+
+**C++:** the old xmake configuration lacked LTO.
+We enabled `/GL` + `/LTCG` on both sides. The old tree also needed **fmt 11.2.0**;
+the current tree uses fmt 12.2.1.
+
+**Rust:** Windows hybrid-core scheduling caused up to **10× swings** on sub-nanosecond
+microbenchmarks. Final numbers are pinned to one core.
+
+> A benchmark number is only as good as the harness around it.
+
+---
+
+class: nord-light, middle, center
+
+## 🐍 Part 2: Python
+
+---
+
+### 🐍 Python: Steiner and Routing Drove the Gain
+
+| Workload | 2025-12-10 | 2026-12-04 | Speedup |
+|---|---:|---:|---:|
+| Steiner, 8×8, 5 pairs | 22.4 ms | 6.96 ms | **3.22×** |
+| Steiner, 16×16, 16 pairs | 390.7 ms | 105.5 ms | **3.70×** |
+| Routing insertion point | 46.9 µs | 10.4 µs | **4.49×** |
+| DME, 64 sinks | 3.67 ms | 3.39 ms | 1.08× |
+| DME, 1024 sinks | 64.8 ms | 63.5 ms | ~1.0× |
+| Polygon `signed_area_x2` | 30.1 µs | 29.6 µs | ~1.0× |
+
+Medians of four interleaved runs; old debug printing disabled.
+
+---
+
+### 🐍 Python: What Changed
+
+| Scope | 2025-12-10 | 2026-12-04 | Change |
+|---|---:|---:|---:|
+| Library `src/` | 8,736 | 9,309 | **+6.6%** |
+| Tests | 2,987 | 6,179 | **+106.9%** |
+| `src/` + tests | 11,723 | 15,488 | **+32.1%** |
+| Whole repo, Python | 11,873 | 17,891 | **+50.7%** |
+| Whole repo, all languages | 15,425 | 34,829 | **+125.8%** |
+
+- Steiner forest was effectively rewritten: **3.2–3.7×** faster across all sizes.
+- Routing insertion-point search improved **4.5×**.
+- DME and polygon area are flat asymptotically; small DME cases gained ~10%.
+- Test code doubled; library code grew only 6.6%.
+
+---
+
+class: nord-light, middle, center
+
+## ⚙️ Part 3: C++
+
+---
+
+### ⚙️ C++: Verified with xmake
+
+```bash
+xmake f -m release -y
+xmake -y
+xmake test
+```
+
+- **140 → 147 doctest cases**, all passing.
+- Both sides rebuilt in release mode with `/GL` + `/LTCG`.
+- No `--native` / AVX2: the numbers reflect a portable release build.
+- Old tree needed fmt 11.2.0; current tree uses fmt 12.2.1.
+
+**Same compiler family, same optimisation level, same benchmark harness.**
+
+---
+
+### ⚙️ C++: DME and Steiner Forest
+
+| Workload | 2025-12-11 | 2026-12-09 | Speedup |
+|---|---:|---:|---:|
+| Steiner, 8×8 | 716.7 µs | 326.1 µs | **2.20×** |
+| Steiner, 16×16 | 5.55 ms | 1.45 ms | **3.84×** |
+| Steiner, 32×32 | 63.2 ms | 11.0 ms | **5.75×** |
+| DME, 64 sinks | 158.9 µs | 58.9 µs | **2.70×** |
+| DME, 256 sinks | 820 µs | 273 µs | **3.00×** |
+| DME, 1024 sinks | 4.17 ms | 1.13 ms | **3.68×** |
+
+The Steiner advantage **grows with problem size**.
+DME is uniformly faster, roughly **2.5–3.7×**.
+
+---
+
+### ⚙️ C++: The Router Has a Crossover
+
+| Workload | 2025-12-11 | 2026-12-09 | Speedup |
+|---|---:|---:|---:|
+| Router, 64 terminals | 147.3 µs | 158.1 µs | 0.93× |
+| Router, 128 terminals | 491.6 µs | 417.7 µs | 1.18× |
+| Router, 256 terminals | 1.67 ms | 1.38 ms | 1.21× |
+| Router, 512 terminals | 8.18 ms | 4.85 ms | **1.69×** |
+
+- The old implementation is slightly faster at 64 terminals.
+- Crossover is around **128 terminals**.
+- Above that, the new implementation scales better: **1.2× → 1.7×**.
+
+> A single benchmark point would have told the wrong story.
+
+---
+
+### ⚙️ C++: Headers Shrank, Implementation Moved
+
+| Scope | 2025-12-11 | 2026-12-09 | Change |
+|---|---:|---:|---:|
+| Library (`include/` + `source/`) | 3,377 | 4,444 | **+31.6%** |
+| Headers | 3,210 | 1,651 | **−48.6%** |
+| Implementation `.cpp` | 167 | 2,793 | **+2,626** |
+| Tests | 2,541 | 3,370 | **+32.6%** |
+| Whole repo, C++ | 6,118 | 8,701 | **+42.2%** |
+| Whole repo, all languages | 12,084 | 9,538 | **−21.1%** |
+
+---
+
+.mermaid[
+<pre>
+flowchart LR
+    H1["Headers: 3,210 lines"] --> H2["Headers: 1,651 lines"]
+    C1["Implementation: 167 lines"] --> C2["Implementation: 2,793 lines"]
+
+    style H1 fill:#e3f2fd,stroke:#1565c0,stroke-width:3px
+    style H2 fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px
+    style C1 fill:#fff3e0,stroke:#e65100,stroke-width:3px
+    style C2 fill:#f3e5f5,stroke:#7b1fa2,stroke-width:3px
+</pre>
+]
+
+The whole-repo all-language drop is **asset removal**: committed SVG lines fell from
+**5,306 → 288**. C++ code itself grew.
+
+---
+
+class: nord-light, middle, center
+
+## 🦀 Part 4: Rust
+
+---
+
+### 🦀 Rust: Verified with cargo
+
+```bash
+cargo test
+cargo bench --bench geometry_bench
+```
+
+- Both revisions pass their **cargo test** suites.
+- Old revision had no `benches/` or `tests/` directories; current has both.
+- Final runtime numbers: **medians of three pinned runs**.
+- Pinning was necessary: unpinned sub-nanosecond measurements swung by up to 10×.
+
+**Same Rust 1.100.0 toolchain, release profile on both sides.**
+
+---
+
+### 🦀 Rust: One Big Win, Many Flat Lines
+
+| Primitive | 2025-11-29 | 2026-12-05 | Speedup |
+|---|---:|---:|---:|
+| `polygon_is_convex` | 60.23 ns | 2.46 ns | **24.4×** |
+| `rpolygon_signed_area` | 0.45 ns | 0.50 ns | 0.89× |
+| `polygon_creation` | 26.35 ns | 26.80 ns | ~1.0× |
+| `polygon_signed_area_x2` | 1.34 ns | 1.34 ns | ~1.0× |
+| `rpolygon_creation` | 26.18 ns | 25.97 ns | ~1.0× |
+| Point / vector / interval micro-ops | — | — | within ±2% |
+
+The geometric primitives are essentially unchanged.
+**`Polygon::is_convex` is the outlier**. `RPolygon::signed_area` is slightly slower (~11%); everything else is noise-level.
+
+---
+
+### 🦀 Rust: Feature Growth, Not Micro-Optimisation
+
+| Scope | 2025-11-29 | 2026-12-05 | Change |
+|---|---:|---:|---:|
+| Library `src/` | 2,893 | 10,031 | **+246.7%** |
+| Whole repo, Rust | 3,455 | 10,990 | **+218.1%** |
+| Whole repo, all languages | 3,809 | 11,397 | **+199.2%** |
+
+- Source files: **9 → 22**; whole-repo Rust files: **12 → 32**.
+- New `tests/`: **170 lines / 1 file**.
+- New `benches/`: **360 lines / 2 files**.
+
+The growth is new functionality — DME, global routing, Manhattan arcs, algorithms —
+not a rewrite of the existing primitives.
+
+---
+
+class: nord-light, middle, center
+
+## 💡 Part 5: Synthesis
+
+---
+
+### 🏁 Cross-Project Summary
+
+| Project | Biggest win | Essentially flat | Regression |
+|---|---|---|---|
+| Python | Steiner **3.2–3.7×**; routing **4.5×** | DME large; polygon area | — |
+| C++ | Steiner up to **5.8×**; DME **2.5–3.7×** | — | Router 64 ≈ **0.93×** |
+| Rust | `is_convex` **24.4×** | Point / vector / interval; polygon area | `rpolygon_signed_area` ≈ **0.89×** |
+
+**No project improved uniformly.**
+The wins concentrate in specific algorithms and problem sizes.
+
+---
+
+### 📊 Code Size Across Projects
+
+Tracked source only; executable code excludes comments and blanks.
+
+| Project | Core source | Whole repo, its language | Whole repo, all |
+|---|---|---|---|
+| Python | `src` **+6.6%** | Python **+50.7%** | **+125.8%** |
+| C++ | library **+31.6%** | C++ **+42.2%** | **−21.1%** |
+| Rust | `src` **+246.7%** | Rust **+218.1%** | **+199.2%** |
+
+The C++ all-language drop is **not code deletion**: roughly 5,000 lines of committed SVG
+were removed. The whole-repo totals mix code with generated assets.
+
+Counts: `tokei` 12.1.2 and `scc` 4.0.0; both agree on the Rust and C++ code totals.
+
+---
+
+### 🧭 Where the Growth Went
+
+| Project | Tests | Benchmarks | New source areas |
+|---|---|---|---|
+| Python | **+106.9%** | existing | Steiner forest, routing |
+| C++ | **+32.6%** | new, 455 lines | headers → `.cpp` |
+| Rust | new, 170 lines | new, 360 lines | DME, router, Manhattan arc |
+
+- In Python and C++, **tests and benchmarks grew faster than library code**.
+- C++ reduced header surface while increasing implementation code.
+- Rust's source growth is dominated by **new features**, not refactoring.
+
+**Code size is a map of what changed — not a performance KPI.**
+
+---
+
+### 🎓 Lesson 1: Measure Carefully
+
+- **Pair the versions.** Run old and new back-to-back, then repeat.
+- **Pin the CPU.** Hybrid P/E cores can fake a 10× difference.
+- **Disable debug output on both sides.** The old Python tree printed thousands of lines.
+- **Match flags and document pins.** LTO, compiler version, and dependency pins matter.
+
+> A 10× difference can be a scheduling artifact, not an algorithm.
+
+---
+
+### 🎓 Lesson 2: Optimisation Is Workload-Dependent
+
+- **Steiner forest:** wins grow with size. Python 3.2× → 3.7×; C++ 2.2× → 5.8×.
+- **Router:** old wins at 64 terminals; new wins at 256–512.
+- **Rust:** one large algorithmic win (`is_convex`) and otherwise flat primitives.
+- **DME:** modest small-instance gains, flat at 1024 sinks in Python.
+
+> Always report the curve, not the peak.
+
+---
+
+### 🎓 Lesson 3: Code Size Is a Product Decision
+
+- **Python:** library +6.6%, tests +107%. Most growth is verification.
+- **C++:** headers −49%, `.cpp` 16.7×. A deliberate compile-time / implementation trade-off.
+- **Rust:** source 3.5×. New capabilities, not just a refactor.
+
+The question is not “how many lines?” but **“which lines earned their place?”**
+
+---
+
+### 🛠️ Reproduce the Comparison
+
+```bash
+# Python
+pytest tests/test_benchmarks.py --benchmark-only
+
+# C++
+xmake f -m release -y --benchmarks=y
+xmake -y
+xmake test
+
+# Rust
+cargo test
+cargo bench --bench geometry_bench
+```
+
+**Toolchains:** CPython 3.14.2 · MSVC 14.51 / xmake 3.1.2 · Rust 1.100.0
+
+**Code size:** `tokei` 12.1.2 and `scc` 4.0.0.
+
+All comparisons used the same machine, toolchain, and release flags on both sides.
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# 🙋 Thank You!
+
+### Questions &amp; Discussion
+
+**Q&amp;A**
+
+**GitHub:** `github.com/luk036`
+
+**Projects:** `physdes-py` · `physdes-cpp` · `physdes-rs`
+
+    </textarea>
+    <script src="../js/remark.min.js"></script>
+    <script src="../katex/katex.min.js" type="text/javascript"></script>
+    <script src="../katex/contrib/auto-render.min.js" type="text/javascript"></script>
+    <script src="../js/mermaid.min.js"></script>
+    <script type="text/javascript">
+      renderMathInElement(document.getElementById('source'), {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+        ],
+      });
+      var slideshow = remark.create({
+        ratio: '16:10',
+        highlightStyle: 'tomorrow-night-blue',
+        highlightLines: true,
+        countIncrementalSlides: false,
+        navigation: {
+          scroll: false,
+          touch: true,
+          click: false,
+        },
+      });
+    </script>
+    <script src="../js/mermaid-init.js"></script>
+  </body>
+</html>

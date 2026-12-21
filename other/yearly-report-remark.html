@@ -1,0 +1,644 @@
+<!doctype html>
+<html>
+  <head>
+    <title>GitHub Year in Review 2026 — luk036</title>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="user-scalable=no,initial-scale=1,maximum-scale=1,minimum-scale=1,width=device-width"
+    />
+    <link rel="stylesheet" type="text/css" href="../katex/katex.min.css" />
+    <link rel="stylesheet" type="text/css" href="../css/spaces.css" />
+    <link rel="stylesheet" type="text/css" href="../css/slides.css" />
+    <link rel="stylesheet" type="text/css" href="../css/nord-dark.css" />
+    <link rel="stylesheet" type="text/css" href="../css/nord-light.css" />
+    <link rel="stylesheet" type="text/css" href="../css/font-nord.css" />
+    <link rel="stylesheet" type="text/css" href="../css/bg-nord.css" />
+    <link rel="stylesheet" type="text/css" href="../css/style.css" />
+  </head>
+  <body>
+    <textarea id="source">
+layout: true
+class: typo, typo-selection
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# 🚀 GitHub Year in Review 2026
+### 5,500+ contributions · 343 releases · one polyglot ecosystem
+
+@luk036 👨‍💻 · Generated with `gh` 🛠️ · December 2026
+
+---
+
+### 🗺️ Agenda — 30 Minutes
+
+.pull-left[
+
+**Part 1 · Snapshot of the Year 📊**
+- Accounts and headline numbers
+- Contribution mix and methodology
+- Monthly rhythm and peak moments
+
+**Part 2 · Portfolio & Polyglot Engine 🧰**
+- Repositories, stars, and language landscape
+- Top repositories by commits
+- 20 new projects launched in 2026
+
+]
+
+.pull-right[
+
+**Part 3 · Release Milestones & Breakthroughs 🏆**
+- 343 releases and key release waves
+- Stability and 1.0 milestones
+- Performance and architecture wins
+- Research, papers, and hardware releases
+
+**Part 4 · Themes, Process & 2027 Outlook 🌟**
+- How delivery evolved in 2026
+- Five defining themes
+- Opportunities for 2027
+
+]
+
+---
+
+class: nord-light, middle, center
+
+## Part 1: Snapshot of the Year 📊
+
+---
+
+### 👥 Accounts Overview
+
+.mermaid[
+<pre>
+flowchart LR
+    GH[GitHub Accounts] --> L["luk036\nPrimary · authenticated"]
+    GH --> Q["qiaofeng1024\nDormant since 2021"]
+    GH --> K["Luk06\nNo public repos"]
+    L --> A["5,521 contributions\n193 public repos"]
+    Q --> B["0 contributions in 2026\n3 public repos"]
+    K --> C["0 contributions in 2026\n0 public repos"]
+    style GH fill:#f3e5f5,stroke:#7b1fa2,stroke-width:3px,color:#2e3440
+    style L fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px,color:#2e3440
+    style Q fill:#fff3e0,stroke:#e65100,stroke-width:3px,color:#2e3440
+    style K fill:#e3f2fd,stroke:#1565c0,stroke-width:3px,color:#2e3440
+</pre>
+]
+
+- **luk036** — Wai-Shing Luk · Fudan University · joined Nov 2010 · 63 followers
+- **qiaofeng1024** — joined Feb 2021 · last push Mar 2021
+- **Luk06** — joined Mar 2021 · no public repositories
+- Verified via `gh auth status`; secondary accounts checked through public API 🔍
+
+---
+
+### 🎯 2026 at a Glance
+
+.font-sm[
+
+| Metric | 2026 Result |
+| --- | ---: |
+| 💬 Total contributions | **5,521** |
+| ✍️ Commits | **5,326** |
+| 🐛 Issues opened | **132** (122 open · 10 closed) |
+| 🔀 Pull requests | **9** (5 merged · 3 open · 1 closed) |
+| 📦 Repositories with commits | **82** |
+| 📅 Active days | **312 / 355** (87.9%) |
+| 🔥 Longest streak | **74 days** (May 14 → Jul 26) |
+| ⭐ Best day | **Jun 16** — 204 contributions |
+
+]
+
+---
+
+### 🧮 Contribution Mix & Data Window
+
+.pull-left[
+
+.mermaid[
+<pre>
+pie title "2026 Contribution Mix"
+    "Commits" : 5326
+    "Issues" : 132
+    "Pull Requests" : 9
+    "Other / Calendar" : 54
+</pre>
+]
+
+]
+
+.pull-right[
+
+**How the data was collected 🛠️**
+- `gh auth status` — **luk036** authenticated
+- GraphQL `contributionsCollection` for totals
+- Search API for issues and pull requests
+- REST API for repositories and releases
+- Reporting window: **Jan 1 – Dec 21, 2026**
+- Private contributions on secondary accounts may be hidden 🔒
+
+]
+
+---
+
+### 📈 Monthly Contribution Rhythm
+
+.mermaid[
+<pre>
+xychart-beta
+    title "Monthly Contributions in 2026"
+    x-axis [Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec]
+    y-axis "Contributions" 0 --> 1400
+    bar [213, 162, 163, 319, 563, 1274, 800, 894, 461, 440, 209, 23]
+</pre>
+]
+
+- **June was the breakout month** — 1,274 contributions 🔥
+- **May–August stayed elevated** — the core building season 🛠️
+- **December is partial** — 23 contributions through Dec 21 📅
+
+---
+
+### 🌊 2026 Rhythm & Peak Moments
+
+.pull-left[
+
+**Key patterns 🔍**
+- **312 / 355 active days** — 87.9% consistency
+- **74-day streak** — May 14 to Jul 26
+- **Best day** — Jun 16 with 204 contributions
+- **Most active weekday** — Friday (1,036)
+- **Quietest weekday** — Sunday (490)
+
+]
+
+.pull-right[
+
+.mermaid[
+<pre>
+timeline
+    title 2026 Activity Arc
+    Jan to Apr : Ramp-up : 213 to 319 per month
+    May to Jul : Surge : 563 to 1,274 to 800
+    Aug to Sep : Sustained : 894 then 461
+    Oct to Nov : Release waves : 440 then 209
+    Dec : Wrap-up : 23 through Dec 21
+</pre>
+]
+
+]
+
+---
+
+class: nord-light, middle, center
+
+## Part 2: Portfolio & Polyglot Engine 🧰
+
+---
+
+### 📦 Portfolio Snapshot
+
+.mermaid[
+<pre>
+flowchart TD
+    P["luk036 · 193 public repositories"] --> S["109 ⭐ stars"]
+    P --> F["20 🍴 forks"]
+    P --> A["83 repositories pushed in 2026"]
+    P --> N["20 new repositories created"]
+    P --> C["63 followers · 8 following"]
+    style P fill:#f3e5f5,stroke:#7b1fa2,stroke-width:3px,color:#2e3440
+    style S fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px,color:#2e3440
+    style F fill:#fff3e0,stroke:#e65100,stroke-width:3px,color:#2e3440
+    style A fill:#e3f2fd,stroke:#1565c0,stroke-width:3px,color:#2e3440
+    style N fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px,color:#2e3440
+    style C fill:#fff3e0,stroke:#e65100,stroke-width:3px,color:#2e3440
+</pre>
+]
+
+- **Most-starred project:** `xnetwork-cpp` — 23 stars ⭐
+- **Most active repository:** `luk036.github.io` — 380 commits 📚
+- **Long-lived account:** 16 years on GitHub since November 2010 🎂
+
+---
+
+### 🌐 Language Landscape
+
+.pull-left[
+
+.mermaid[
+<pre>
+pie title "Public Repositories by Primary Language"
+    "C++" : 65
+    "Python" : 45
+    "Untagged" : 33
+    "Rust" : 21
+    "Other" : 29
+</pre>
+]
+
+]
+
+.pull-right[
+
+**A deliberate polyglot stack 🧬**
+- **C++** — 65 repos · performance-core libraries & EDA algorithms ⚙️
+- **Python** — 45 repos · research, prototyping, papers & tooling 🐍
+- **Rust** — 21 repos · memory-safe ports and rewrites 🦀
+- **Hardware / HDL** — Verilog, CMake, Jupyter, TeX, and web demos 🔌
+- Same ideas implemented across C++ / Python / Rust siblings 🔁
+
+]
+
+---
+
+### 🏗️ Top Repositories by 2026 Commits
+
+.font-sm[
+
+| Repository | 2026 Commits | Language | ⭐ Stars |
+| --- | ---: | --- | ---: |
+| `luk036.github.io` | 380 | HTML | 8 |
+| `ckpttn-cpp` | 186 | C++ | 5 |
+| `ellalgo-cpp` | 173 | C++ | 0 |
+| `physdes-cpp` | 173 | C++ | 3 |
+| `digraphx-cpp` | 159 | C++ | 2 |
+| `netlistx-cpp` | 138 | C++ | 0 |
+| `ginger-cpp` | 138 | C++ | 0 |
+| `multiplierless-cpp` | 137 | C++ | 1 |
+| `lds-gen-cpp` | 134 | C++ | 1 |
+| `corr-solver-cpp` | 132 | C++ | 1 |
+
+]
+
+- Also notable: `xnetwork-cpp` — **117 commits** and **23 stars** ⭐
+- **82 repositories received commits** across the year 🚀
+
+---
+
+### 🆕 20 New Projects Launched in 2026
+
+.mermaid[
+<pre>
+flowchart TB
+    NEW["20 new public repositories in 2026"] --> ALG["🧮 Algorithms & Solvers"]
+    NEW --> HW["🔌 Hardware & HDL"]
+    NEW --> INFRA["🛠️ Polyglot & Tooling"]
+    ALG --> A1["control · lmi-solver-cpp · lmi-solver-rs\nellalgo-simple · fractions-simple · rat-trig-simple\ndigraphx-fast · netoptim-fast"]
+    HW --> H1["big_data · bigdata-cpp · lds-hdl\nnnsplace-cpp · nnsplace-rs"]
+    INFRA --> I1["algorithm-polyglot · agent-skills\nf4pga · helloworld-cpp · wave-diff\nmanhattan-voronoi-py · multiplierless-rs"]
+    style NEW fill:#f3e5f5,stroke:#7b1fa2,stroke-width:3px,color:#2e3440
+    style ALG fill:#e3f2fd,stroke:#1565c0,stroke-width:3px,color:#2e3440
+    style HW fill:#fff3e0,stroke:#e65100,stroke-width:3px,color:#2e3440
+    style INFRA fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px,color:#2e3440
+</pre>
+]
+
+---
+
+class: nord-light, middle, center
+
+## Part 3: Release Milestones & Breakthroughs 🏆
+
+---
+
+### 🚀 The Release Engine
+
+.pull-left[
+
+**2026 release scorecard 🏁**
+- **343 releases** across **68 repositories**
+- **21 projects** shipped their **first-ever GitHub release** 🎉
+- **628 all-time releases** across 81 repos
+- **1 pre-release:** `ckpttn-rs 0.1.2`
+- **Peak release day:** Jun 22 — **46 releases**
+- GitHub Milestone objects: **0** *(these milestones are release-level)*
+
+]
+
+.pull-right[
+
+.mermaid[
+<pre>
+xychart-beta
+    title "Monthly Releases in 2026"
+    x-axis [Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec]
+    y-axis "Releases" 0 --> 80
+    bar [0, 0, 0, 0, 48, 63, 61, 38, 15, 69, 49, 0]
+</pre>
+]
+
+]
+
+---
+
+### 🌊 Six Major Release Waves
+
+.mermaid[
+<pre>
+timeline
+    title 2026 Release Waves
+    May 1-2 : AI cleanup wave : 19 releases
+    Jun 22 : Coordinated release day : 46 releases
+    Jul 16 : Mid-year sync : 30 releases
+    Aug 4-7 : Unified CMake and nanobench : 22 releases
+    Oct 9 : Performance and papers : 42 releases
+    Nov 20-21 : PyPI publishing and metadata : 49 releases
+</pre>
+]
+
+- **May 1–2** — “Enhance and Clean Up by AI Agents” across 19 repos 🤖
+- **August 4–7** — single-root CMake build and nanobench standardization 🏗️
+- **October 9** — performance breakthroughs, papers, and new packages 📈
+- **November 20–21** — PyPI publishing workflows and metadata cleanup 📦
+
+---
+
+### 🏆 Stability & 1.0 Milestones
+
+.mermaid[
+<pre>
+timeline
+    title 1.0 and First-Release Milestones
+    May 1 : rat-trig-cpp v1.0.1 : alpha to stable 1.0
+    May 2 : multiplierless-cpp v1.0.1 : v0.3 to 1.0
+    May 30 : lmi-solver-rs 0.1.0 : first Rust LMI solver
+    Jun 22 : digraphx-fast v1.1.5 : first release
+    Jul 15 : lmi-solver-cpp v1.0.1 : first release at 1.0
+    Jul 15 : netoptim-fast v1.0.1 : first release at 1.0
+    Oct 8 : nnsplace-cpp v1.0.1 : first C++ release
+</pre>
+]
+
+- Mature C++ libraries leveled up too: `ellalgo-cpp` 1.6.16 · `xnetwork-cpp` 1.7.10 · `corr-solver-cpp` 1.2.10 · `ckpttn-cpp` 1.2.7 · `netlistx-cpp` 1.1.11 · `projgeom-cpp` 1.0.13 · `physdes-cpp` 1.2.6 🧱
+
+---
+
+### ⚡ Performance Breakthroughs
+
+.font-sm[
+
+| Project / Release | Breakthrough |
+| --- | --- |
+| `corr-solver-cpp` v1.2.8 | MLE gradient complexity **O(n⁴) → O(n³)** 🧮 |
+| `ellalgo` v0.6 | **~5.4× faster** `EllStable._update_core` 🐍 |
+| `sphere-n` v0.7.0 | **~60× faster** vectorized `discrep_2` using einsum 🚀 |
+| `ckpttnpy` v0.2.0 | **~1.7× faster** FM partitioning ⚡ |
+| `multiplierless` v0.2.0 | **~5× warm-cache speedup** at N=32 🔥 |
+| `ginger` v0.4 | Multithreaded Aberth copies reduced **O(N²) → O(N)** 🧠 |
+
+]
+
+**Common pattern:** measure the hot path → remove allocations or copies → vectorize → benchmark and verify ✅
+
+---
+
+### 🛠️ Architecture & Modernization
+
+.pull-left[
+
+**C++20 modernization ⚙️**
+- `projgeom-cpp` v1.0.6 — C++17 → C++20
+- `ellalgo-cpp` v1.6.5 — C++20 concepts required
+- `netlistx-cpp` v1.1.2 — C++20 + Yosys JSON reader
+- `py2cpp` v1.6.0 — C++20 coroutine generator
+- `py2cpp` v1.6.1 — recursive generators
+
+**Rewrites & ports 🔁**
+- `digraphx-rs` 0.2.0 — full rewrite for generic directed graphs
+- `physdes-rs` 0.1.5 / 0.1.6 — ported DME, global router, RPolygon
+
+]
+
+.pull-right[
+
+.mermaid[
+<pre>
+flowchart LR
+    A["C++ core"] --> B["C++20 concepts and coroutines"]
+    A --> C["Rust ports and rewrites"]
+    A --> D["Unified CMake and nanobench"]
+    B --> E["Safer higher-level APIs"]
+    C --> E
+    D --> F["Reproducible builds and benchmarks"]
+    E --> G["Polyglot ecosystem"]
+    F --> G
+    style A fill:#e3f2fd,stroke:#1565c0,stroke-width:3px,color:#2e3440
+    style E fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px,color:#2e3440
+    style F fill:#fff3e0,stroke:#e65100,stroke-width:3px,color:#2e3440
+    style G fill:#f3e5f5,stroke:#7b1fa2,stroke-width:3px,color:#2e3440
+</pre>
+]
+
+- **August wave:** unified single-root CMake + nanobench across **22 repos** 🏗️
+
+]
+
+---
+
+### 📚 Research, Papers & Talks in Releases
+
+.font-sm[
+
+| Release | Research milestone |
+| --- | --- |
+| `projgeom-py` v0.3 | Exact rational arithmetic + anamorphic fold trick-art papers and movies 🎨 |
+| `big_data` v0.1.0 / v0.3 | Count-Min Sketch + HyperLogLog EDA suite; `bigdata4eda` paper and deck 📊 |
+| `nnsplace` v0.2.0 | Directed routing, infrastructure reuse, fairness paper and talk ⚖️ |
+| `netoptim` v0.5 | Clock-skew scheduling survey + `ClockScheduleOracle` API ⏱️ |
+| `corr-solver` v0.2.0 | CCP MLE solver + spatial-correlation paper + LSQ-vs-MLE experiments 📈 |
+| `physdes-py` v0.10 | RPolygon, linear-time DME, physical-design papers and talks 🧩 |
+| `digraphx` v0.8 | Clock-skew scheduling API + multi-corner delay-padding paper 🕸️ |
+| `csdigit` v0.6 | CSD tutorial paper, presentation, and demos 🔢 |
+
+]
+
+**12 releases explicitly mention papers, Beamer talks, or presentation assets** 📝
+
+---
+
+### 🔌 New Platforms, Hardware & Parsing Wins
+
+.pull-left[
+
+**New platforms 🚀**
+- `big_data` v0.1.0 — Count-Min Sketch, HyperLogLog, GPU-CUDA demos 🧮
+- `lmi-solver-rs` 0.1.0 → `lmi-solver-cpp` v1.0.1 — LMI solving via ellipsoid method 🧠
+- `multiplierless` v0.2–0.3 — Verilog generation, cocotb/Icarus simulation, fixed-point HDL hardening 🔌
+- `csdigit` v0.2 — CSD multiplier for Verilog; v0.6 tutorial paper 🔢
+- `lds-gen` 0.3 — hardware implementation; `lds-hdl` launched 🛠️
+
+]
+
+.pull-right[
+
+.mermaid[
+<pre>
+flowchart TD
+    A["Python prototype"] --> B["C++ performance core"]
+    B --> C["Verilog / HDL output"]
+    C --> D["cocotb + Icarus simulation"]
+    D --> E["Benchmarks and papers"]
+    style A fill:#fff3e0,stroke:#e65100,stroke-width:3px,color:#2e3440
+    style B fill:#e3f2fd,stroke:#1565c0,stroke-width:3px,color:#2e3440
+    style C fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px,color:#2e3440
+    style D fill:#f3e5f5,stroke:#7b1fa2,stroke-width:3px,color:#2e3440
+    style E fill:#e3f2fd,stroke:#1565c0,stroke-width:3px,color:#2e3440
+</pre>
+]
+
+**Parsing upgrades 🧰**
+- `netlistx` v0.4 — SAX streaming JSON parser
+- `netlistx` v0.6 — direction-aware Yosys JSON reader
+- `netlistx` v0.7 — optional GPU fallback + oracle speedup
+
+]
+
+---
+
+class: nord-light, middle, center
+
+## Part 4: Themes, Process & 2027 Outlook 🌟
+
+---
+
+### 🤖 How the Work Evolved in 2026
+
+.mermaid[
+<pre>
+timeline
+    title Delivery Evolution
+    May : AI-assisted cleanup wave : 19 repos
+    Jun to Jul : Rapid iteration : 46 and 30 release days
+    Aug : Build modernization : 22 repos
+    Sep to Oct : Performance and research : 42 releases
+    Nov : Publishing and packaging : 49 releases
+</pre>
+]
+
+- **AI-assisted development** became a visible release driver in May and later perf work 🤖
+- **Performance releases** credited OpenCode + DeepSeek-V4 on several C++ libraries ⚡
+- **PyPI publishing rollout** in November across multiple Python packages 📦
+- **Research artifacts** bundled with releases: papers, Beamer decks, figures, and demos 📚
+
+---
+
+### 🌟 Five Themes That Defined 2026
+
+.mermaid[
+<pre>
+flowchart LR
+    T1["📦 Release cadence at scale"] --> O["Compounding polyglot portfolio"]
+    T2["🧬 Polyglot ecosystem"] --> O
+    T3["🏆 Stability and 1.0 launches"] --> O
+    T4["⚡ Performance culture"] --> O
+    T5["📚 Open science and publishing"] --> O
+    style T1 fill:#e3f2fd,stroke:#1565c0,stroke-width:3px,color:#2e3440
+    style T2 fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px,color:#2e3440
+    style T3 fill:#fff3e0,stroke:#e65100,stroke-width:3px,color:#2e3440
+    style T4 fill:#f3e5f5,stroke:#7b1fa2,stroke-width:3px,color:#2e3440
+    style T5 fill:#e3f2fd,stroke:#1565c0,stroke-width:3px,color:#2e3440
+    style O fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px,color:#2e3440
+</pre>
+]
+
+1. **Release cadence at scale** — 343 releases across 68 repos 🚀
+2. **Polyglot ecosystem** — C++, Python, and Rust siblings evolving together 🔁
+3. **Stability and 1.0 launches** — alpha projects reaching stable APIs 🏆
+4. **Performance culture** — complexity reductions and measurable speedups ⚡
+5. **Open science and publishing** — papers, talks, PyPI, and reproducible artifacts 📚
+
+---
+
+### 📊 2026 Scorecard — One More Look
+
+.font-sm[
+
+| Area | 2026 Highlight |
+| --- | --- |
+| 👥 Accounts | **1 active** (`luk036`) · 2 dormant accounts checked |
+| 💬 Contributions | **5,521** total · **5,326** commits |
+| 📅 Consistency | **312 active days** · **74-day streak** |
+| 📦 Portfolio | **193** public repos · **109** stars · **20** forks |
+| 🆕 New launches | **20** new repositories created |
+| 🚀 Releases | **343** releases · **68** repos · **21** first-ever releases |
+| 🏆 Stability | Multiple **1.0** launches and first releases |
+| ⚡ Breakthroughs | O(n⁴)→O(n³), ~60×, ~5.4×, ~5×, ~1.7× speedups |
+
+]
+
+---
+
+### 🔭 2027 Ideas & Opportunities
+
+- **Reduce the open-issue backlog** — 122 issues remain open; prioritize and close the highest-impact ones 🐛
+- **Promote 0.x projects toward 1.0** — stabilize Python and Rust packages with clear APIs and SemVer 🏆
+- **Keep standardizing builds** — extend single-root CMake and nanobench patterns to more repos 🏗️
+- **Stay benchmark-driven** — pair every performance release with before/after numbers and regression tests ⚡
+- **Link releases to research** — keep shipping papers, talks, and demos alongside code 📚
+- **Grow visibility** — turn 109 stars and 63 followers into stronger community engagement 🌱
+
+---
+
+### ✅ Takeaways
+
+- **Consistency compounds** — 87.9% active days turned into 5,521 contributions 📅
+- **Releases are a system** — waves, shared build upgrades, and publishing pipelines 🚀
+- **Performance is a habit** — measurable wins across Python, C++, and Rust ⚡
+- **A polyglot portfolio is a superpower** — one idea, multiple implementations 🧬
+- **Research and engineering reinforce each other** — papers, talks, and code shipped together 🎓
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# 🙋 Q&A
+
+### Questions? Let’s dig into the data 🔍
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# 🙏 Thank You
+
+### See you in 2027 🚀
+
+Slides built with Remark.js 📊 · KaTeX 🧮 · Mermaid 🧜‍♀️ · Nord Theme 🎨
+
+    </textarea>
+    <script src="../js/remark.min.js"></script>
+    <script src="../katex/katex.min.js" type="text/javascript"></script>
+    <script
+      src="../katex/contrib/auto-render.min.js"
+      type="text/javascript"
+    ></script>
+    <script src="../js/mermaid.min.js"></script>
+    <script type="text/javascript">
+      renderMathInElement(document.getElementById("source"), {
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "$", right: "$", display: false },
+        ],
+      });
+      var slideshow = remark.create({
+        ratio: "16:10",
+        highlightStyle: "tomorrow-night-blue",
+        highlightLines: true,
+        countIncrementalSlides: false,
+        navigation: {
+          scroll: false,
+          touch: true,
+          click: false,
+        },
+      });
+    </script>
+    <script src="../js/mermaid-init.js"></script>
+  </body>
+</html>

@@ -1,13 +1,12 @@
 <!doctype html>
 <html>
   <head>
-    <title>luk036.github.io</title>
+    <title>🗺️ luk036.github.io</title>
     <meta charset="utf-8" />
     <meta
       name="viewport"
       content="user-scalable=no,initial-scale=1,maximum-scale=1,minimum-scale=1,width=device-width"
     />
-    <link rel="stylesheet" type="text/css" href="./katex/katex.min.css" />
     <link rel="stylesheet" type="text/css" href="./css/spaces.css" />
     <link rel="stylesheet" type="text/css" href="./css/slides.css" />
     <link rel="stylesheet" type="text/css" href="./css/nord-dark.css" />
@@ -15,6 +14,7 @@
     <link rel="stylesheet" type="text/css" href="./css/font-nord.css" />
     <link rel="stylesheet" type="text/css" href="./css/bg-nord.css" />
     <link rel="stylesheet" type="text/css" href="./css/style.css" />
+    <link rel="stylesheet" type="text/css" href="./katex/katex.min.css" />
   </head>
   <body>
     <script src="./js/remark.min.js"></script>
@@ -51,18 +51,21 @@
           })(cmp, 'mmd' + i, def);
         }
       };
-      var slideshow = remark.create({
-        sourceUrl: 'README.md',
-        ratio: '16:10',
-        highlightStyle: 'tomorrow-night-blue',
-        highlightLines: true,
-        countIncrementalSlides: false,
-        navigation: {
-          scroll: false,
-          touch: true,
-          click: false,
+      var slideshow = remark.create(
+        {
+          sourceUrl: 'README.md',
+          ratio: '16:10',
+          highlightStyle: 'tomorrow-night-blue',
+          highlightLines: true,
+          countIncrementalSlides: false,
+          navigation: {
+            scroll: false,
+            touch: true,
+            click: false,
+          },
         },
-      }, renderSlides);
+        renderSlides
+      );
     </script>
   </body>
 </html>

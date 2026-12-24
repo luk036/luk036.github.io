@@ -10,20 +10,20 @@ const REMARK_TEMPLATE = `<!doctype html>
       name="viewport"
       content="user-scalable=no,initial-scale=1,maximum-scale=1,minimum-scale=1,width=device-width"
     />
-    <link rel="stylesheet" type="text/css" href="../css/spaces.css" />
-    <link rel="stylesheet" type="text/css" href="../css/slides.css" />
-    <link rel="stylesheet" type="text/css" href="../css/nord-dark.css" />
-    <link rel="stylesheet" type="text/css" href="../css/nord-light.css" />
-    <link rel="stylesheet" type="text/css" href="../css/font-nord.css" />
-    <link rel="stylesheet" type="text/css" href="../css/bg-nord.css" />
-    <link rel="stylesheet" type="text/css" href="../css/style.css" />
-    <link rel="stylesheet" type="text/css" href="../katex/katex.min.css" />
+    <link rel="stylesheet" type="text/css" href="{{prefix}}css/spaces.css" />
+    <link rel="stylesheet" type="text/css" href="{{prefix}}css/slides.css" />
+    <link rel="stylesheet" type="text/css" href="{{prefix}}css/nord-dark.css" />
+    <link rel="stylesheet" type="text/css" href="{{prefix}}css/nord-light.css" />
+    <link rel="stylesheet" type="text/css" href="{{prefix}}css/font-nord.css" />
+    <link rel="stylesheet" type="text/css" href="{{prefix}}css/bg-nord.css" />
+    <link rel="stylesheet" type="text/css" href="{{prefix}}css/style.css" />
+    <link rel="stylesheet" type="text/css" href="{{prefix}}katex/katex.min.css" />
   </head>
   <body>
-    <script src="../js/remark.min.js"></script>
-    <script src="../katex/katex.min.js" type="text/javascript"></script>
-    <script src="../katex/contrib/auto-render.min.js" type="text/javascript"></script>
-    <script src="../js/mermaid.min.js"></script>
+    <script src="{{prefix}}js/remark.min.js"></script>
+    <script src="{{prefix}}katex/katex.min.js" type="text/javascript"></script>
+    <script src="{{prefix}}katex/contrib/auto-render.min.js" type="text/javascript"></script>
+    <script src="{{prefix}}js/mermaid.min.js"></script>
     <script type="text/javascript">
       var renderSlides = function () {
         renderMathInElement(document.body, {
@@ -112,6 +112,31 @@ function listTopicDirs(rootDir) {
     .sort();
 }
 
+function buildRoot(rootDir) {
+  const readmePath = path.join(rootDir, 'README.md');
+  const indexPath = path.join(rootDir, 'index.html');
+
+  if (!fs.existsSync(readmePath)) {
+    console.log('  root: no README.md, skipping');
+    return false;
+  }
+
+  const content = fs.readFileSync(readmePath, 'utf-8');
+  const title = extractTitle(content);
+  const html = REMARK_TEMPLATE.replace('{{title}}', title)
+    .replace(/\{\{prefix\}\}/g, './')
+    .replace('{{ratio}}', DEFAULT_RATIO);
+
+  if (fs.existsSync(indexPath) && fs.readFileSync(indexPath, 'utf-8') === html) {
+    console.log('  root: index.html up to date');
+    return false;
+  }
+
+  fs.writeFileSync(indexPath, html);
+  console.log('  root: index.html generated');
+  return true;
+}
+
 function buildFromReadme(rootDir, dirName) {
   const dirPath = path.join(rootDir, dirName);
   const readmePath = path.join(dirPath, 'README.md');
@@ -126,7 +151,9 @@ function buildFromReadme(rootDir, dirName) {
   const title = extractTitle(content);
   const ratio = RATIO_OVERRIDES[dirName] || DEFAULT_RATIO;
 
-  const html = REMARK_TEMPLATE.replace('{{title}}', title).replace('{{ratio}}', ratio);
+  const html = REMARK_TEMPLATE.replace('{{title}}', title)
+    .replace(/\{\{prefix\}\}/g, '../')
+    .replace('{{ratio}}', ratio);
 
   // Compare content instead of mtimes: git does not preserve timestamps, so an
   // mtime-based check could skip regenerating a stale file in CI.
@@ -189,6 +216,9 @@ function main() {
   console.log('Building HTML from Markdown files...\n');
 
   let built = 0;
+  if (buildRoot(rootDir)) {
+    built++;
+  }
   for (const dirName of topicDirs) {
     if (buildFromReadme(rootDir, dirName)) {
       built++;

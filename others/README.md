@@ -77,6 +77,12 @@ This section covers miscellaneous topics in EDA, hardware design, programming, a
 
 ---
 
+### 5. Community & Highlights
+
+- [GitHub Year in Review 2026](yearly-report-remark.html)
+
+---
+
 count: false
 class: nord-dark, middle, center
 

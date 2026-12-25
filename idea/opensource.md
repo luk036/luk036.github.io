@@ -1,19 +1,18 @@
-# Open source in the AI era
+# Open sources in 2026
 
 GitHub
-gh
+
+## Non-CLI opensource tools I installed recently
 
 - screenbox
+- deskflow
 - fresh
+
+## Package Managment
 
 - Lubuntu -> apt, brew
 - Android -> Termux -> pkg
 - Windows > scoop 
-
-
-Deepseek LLM models
-
-REA (Reverse Engineering Anything)
 
 ### Languages
 
@@ -32,9 +31,8 @@ REA (Reverse Engineering Anything)
 
 ## AI-Agents
 
-LLM + Interface
-opencode
-codex
+LLM ~= Transformer + Inference Engine
+AI-Agents ~= LLM + Harness
 
 ## Web
 
@@ -61,6 +59,12 @@ codex
 ## Bilibili
 
 bili-cli (bili)
+
+## REA (Reverse Engineering Anything)
+
+- Ghidra
+- Hopper
+- IDA
 
 ## Hardware Design
 

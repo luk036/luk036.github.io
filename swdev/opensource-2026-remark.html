@@ -1,0 +1,763 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Open Source in 2026 — A Developer's Toolbox</title>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="user-scalable=no,initial-scale=1,maximum-scale=1,minimum-scale=1,width=device-width"
+    />
+    <link rel="stylesheet" type="text/css" href="../katex/katex.min.css" />
+    <link rel="stylesheet" type="text/css" href="../css/spaces.css" />
+    <link rel="stylesheet" type="text/css" href="../css/slides.css" />
+    <link rel="stylesheet" type="text/css" href="../css/nord-dark.css" />
+    <link rel="stylesheet" type="text/css" href="../css/nord-light.css" />
+    <link rel="stylesheet" type="text/css" href="../css/font-nord.css" />
+    <link rel="stylesheet" type="text/css" href="../css/bg-nord.css" />
+    <link rel="stylesheet" type="text/css" href="../css/style.css" />
+  </head>
+  <body>
+    <textarea id="source">
+
+layout: true
+class: typo, typo-selection
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# 🧰 Open Source in 2026
+
+## A Developer's Toolbox 🛠️
+
+@luk036 👨‍💻 · 2026 📅 · 30 min
+
+---
+
+### 📋 Agenda
+
+.pull-left[
+
+**Part 1: Landscape & Desktop Tools** 🗺️
+- Why open source in 2026
+- GitHub as the hub
+- Screenbox · Deskflow · Fresh
+
+**Part 2: Packages & Languages** 📦
+- apt / brew · pkg · Scoop
+- Natural languages to formal languages
+
+**Part 3: AI — Diffusion & Agents** 🤖
+- Diffusion models for images/videos
+- LLM ≈ Transformer + Inference Engine
+- AI-Agent ≈ LLM + Harness
+
+]
+
+.pull-right[
+
+**Part 4: Web & Video** 🌐
+- HTML · CSS · JavaScript · SVG · JSON
+- Blender · FFmpeg · HyperFrames
+
+**Part 5: Math & Typesetting** 📐
+- Lean
+- Pandoc · pdflatex · BibTeX
+
+**Part 6: Bilibili & REA** 🎥
+- bili-cli
+- Ghidra · Hopper · IDA
+
+**Part 7: Hardware Design** 🔌
+- Yosys · iverilog · cocotb
+
+]
+
+---
+
+class: nord-light, middle, center
+
+## 🗺️ Part 1: Open Source Landscape
+
+---
+
+### 🌍 Why Open Source in 2026?
+
+.pull-left[
+
+**Timeless reasons**
+- 🔍 **Inspect** — read the source, understand the behavior
+- ✏️ **Modify** — fix bugs, add features, learn by doing
+- 📜 **Redistribute** — share tools with the community
+- 🔗 **Compose** — small CLI tools compose into pipelines
+- ♻️ **Longevity** — community projects outlive vendors
+
+]
+
+.pull-right[
+
+**What is new in 2026**
+- 🤖 **Agent-friendly** — CLIs and MCP servers give agents hands
+- ⚡ **Scriptable** — reproducible from a text file or command
+- 🧠 **Local-first** — open weights run on your own machine
+- 🌐 **Open standards** — Markdown, JSON, HTML, Verilog
+- 🏗️ **Full stack** — desktop to AI to chip design
+
+]
+
+> Open source is no longer just a license — it is the **substrate** of modern software development.
+
+---
+
+### 🐙 GitHub — The Center of Gravity
+
+.mermaid[
+<pre>
+flowchart TD
+    GH["GitHub"] --> DEV["Developer Tools"]
+    GH --> AI["AI and Media"]
+    GH --> FORMAL["Formal and Documents"]
+    GH --> HW["Hardware Design"]
+    DEV --> D1["Desktop apps / Package managers / Languages / REA"]
+    AI --> A1["Diffusion / LLM + Harness / Web / Video"]
+    FORMAL --> F1["Lean / Pandoc / pdflatex / BibTeX / bili-cli"]
+    HW --> H1["Yosys / iverilog / cocotb"]
+    style GH fill:#5e81ac,stroke:#88c0d0,color:#eceff4,stroke-width:3px
+    style DEV fill:#e3f2fd,stroke:#1565c0,color:#2e3440,stroke-width:3px
+    style AI fill:#f3e5f5,stroke:#7b1fa2,color:#2e3440,stroke-width:3px
+    style FORMAL fill:#fff3e0,stroke:#e65100,color:#2e3440,stroke-width:3px
+    style HW fill:#c8e6c9,stroke:#2e7d32,color:#2e3440,stroke-width:3px
+</pre>
+]
+
+---
+
+class: nord-light, middle, center
+
+## 🖥️ Part 2: Non-CLI Desktop Tools
+
+---
+
+### 🧰 Non-CLI Open-Source Tools I Installed Recently
+
+| Tool | What it does | Why it matters |
+|------|--------------|----------------|
+| **Screenbox** | Modern media player for Windows built on LibVLC | Play anything, no codecs to install |
+| **Deskflow** | Share one keyboard and mouse across multiple machines over LAN | Open-source KVM for mixed OS setups |
+| **Fresh** | Fast, extensible terminal text editor written in Rust | Editing in the terminal without leaving the shell |
+
+**Common thread:** desktop and TUI apps built on open libraries (LibVLC, Rust) — free, fast, and hackable.
+
+---
+
+class: nord-light, middle, center
+
+## 📦 Part 3: Package Management
+
+---
+
+### 📦 One OS, One Package Manager
+
+| Platform | Package manager | Typical command |
+|----------|-----------------|-----------------|
+| **Lubuntu** | `apt`, `brew` | `sudo apt install ffmpeg` |
+| **Android** | Termux → `pkg` | `pkg install clang` |
+| **Windows** | Scoop | `scoop install ffmpeg` |
+
+**Why a package manager first?**
+- ✅ Consistent install and uninstall
+- ✅ Automatic dependencies and updates
+- ✅ Scriptable, repeatable environment setup
+- ✅ Works the same way across machines
+
+---
+
+### 🔗 The Package Manager as a Universal Interface
+
+.mermaid[
+<pre>
+flowchart LR
+    UB["Lubuntu"] --> APT["apt / brew"]
+    AN["Android"] --> TM["Termux"] --> PKG["pkg"]
+    WN["Windows"] --> SC["Scoop"]
+    APT --> RP["Reproducible setup"]
+    PKG --> RP
+    SC --> RP
+    style UB fill:#e3f2fd,stroke:#1565c0,color:#2e3440,stroke-width:3px
+    style AN fill:#f3e5f5,stroke:#7b1fa2,color:#2e3440,stroke-width:3px
+    style WN fill:#fff3e0,stroke:#e65100,color:#2e3440,stroke-width:3px
+    style APT fill:#c8e6c9,stroke:#2e7d32,color:#2e3440,stroke-width:3px
+    style PKG fill:#c8e6c9,stroke:#2e7d32,color:#2e3440,stroke-width:3px
+    style SC fill:#c8e6c9,stroke:#2e7d32,color:#2e3440,stroke-width:3px
+    style RP fill:#ffcdd2,stroke:#c62828,color:#2e3440,stroke-width:3px
+</pre>
+]
+
+> Different OSes, same habit: **install through the package manager, not the web page.**
+
+---
+
+class: nord-light, middle, center
+
+## 🗣️ Part 4: Languages
+
+---
+
+### 🗣️ Languages I Work With
+
+.pull-left[
+
+**Human & operational**
+- 🧑‍🤝‍🧑 **Natural languages** — communicate ideas and requirements
+- ⌨️ **Commands / scripts** — drive tools from the shell
+
+**Specification & logic**
+- 🧩 **Programming languages** — express algorithms
+- 📝 **Markdown** — structure documents as plain text
+- 🧮 **Logic** — reason about correctness
+- 📐 **Math** — model problems precisely
+
+]
+
+.pull-right[
+
+**Machine & data**
+- 🔌 **Verilog** — describe digital hardware
+- 🗂️ **JSON** — interchange structured data
+
+**The progression**
+- From **ambiguity** to **precision**
+- From **conversation** to **computation**
+- From **prose** to **executable artifacts**
+
+]
+
+---
+
+### 🔄 From Natural Language to Formal Languages
+
+.mermaid[
+<pre>
+flowchart LR
+    NL["Natural language"] --> CMD["Commands / scripts"]
+    NL --> MD["Markdown"]
+    CMD --> PL["Programming languages"]
+    PL --> LGC["Logic"]
+    PL --> MATH["Math"]
+    PL --> V["Verilog"]
+    PL --> JSON["JSON"]
+    LGC --> LEAN["Lean proofs"]
+    style NL fill:#e3f2fd,stroke:#1565c0,color:#2e3440,stroke-width:3px
+    style PL fill:#f3e5f5,stroke:#7b1fa2,color:#2e3440,stroke-width:3px
+    style LGC fill:#fff3e0,stroke:#e65100,color:#2e3440,stroke-width:3px
+    style LEAN fill:#c8e6c9,stroke:#2e7d32,color:#2e3440,stroke-width:3px
+</pre>
+]
+
+- Each step trades expressive freedom for **checkability**.
+- In 2026, AI agents help translate between these layers — but the formal target still needs a **precise specification**.
+
+---
+
+class: nord-light, middle, center
+
+## 🖼️ Part 5: Images & Videos
+
+---
+
+### 🌫️ Diffusion Models — Denoising from Noise
+
+**Forward process (add noise):**
+
+$$
+q(x_t \mid x_{t-1}) = \mathcal{N}\!\left(\sqrt{1-\beta_t}\,x_{t-1},\; \beta_t I\right)
+$$
+
+**Reverse process (learned denoiser):**
+
+$$
+p_\theta(x_{t-1} \mid x_t) = \mathcal{N}\!\left(\mu_\theta(x_t, t),\; \Sigma_\theta(x_t, t)\right)
+$$
+
+- Train a network to predict the noise (or velocity) at each timestep
+- Sample by starting from pure noise and iteratively denoising
+- Same idea works for **images, video frames, audio, and 3D**
+
+---
+
+### 🎨 Diffusion in Practice
+
+.mermaid[
+<pre>
+flowchart LR
+    TXT["Text prompt"] --> DIFF["Diffusion model"]
+    DIFF --> IMG["Image or video frames"]
+    IMG --> FF["FFmpeg"]
+    FF --> OUT["MP4"]
+    style TXT fill:#e3f2fd,stroke:#1565c0,color:#2e3440,stroke-width:3px
+    style DIFF fill:#f3e5f5,stroke:#7b1fa2,color:#2e3440,stroke-width:3px
+    style IMG fill:#fff3e0,stroke:#e65100,color:#2e3440,stroke-width:3px
+    style OUT fill:#c8e6c9,stroke:#2e7d32,color:#2e3440,stroke-width:3px
+</pre>
+]
+
+.pull-left[
+
+**Open ecosystem**
+- Open-weight models you can run locally
+- Open UIs and node-based workflows
+- LoRA fine-tuning and ControlNet conditioning
+
+]
+
+.pull-right[
+
+**Typical tasks**
+- Text-to-image and text-to-video
+- Inpainting and outpainting
+- Upscaling, style transfer, editing
+- Generating slide or video assets
+
+]
+
+---
+
+class: nord-light, middle, center
+
+## 🤖 Part 6: AI Agents
+
+---
+
+### 🧠 LLM ≈ Transformer + Inference Engine
+
+$$
+\text{LLM} \approx \text{Transformer} + \text{Inference Engine}
+$$
+
+.mermaid[
+<pre>
+flowchart LR
+    P["Prompt"] --> TK["Tokenizer"] --> TR["Transformer"] --> LG["Logits"] --> SM["Sampler"] --> OUT["Tokens"]
+    style P fill:#e3f2fd,stroke:#1565c0,color:#2e3440,stroke-width:3px
+    style TR fill:#f3e5f5,stroke:#7b1fa2,color:#2e3440,stroke-width:3px
+    style SM fill:#fff3e0,stroke:#e65100,color:#2e3440,stroke-width:3px
+    style OUT fill:#c8e6c9,stroke:#2e7d32,color:#2e3440,stroke-width:3px
+</pre>
+]
+
+- **Transformer** — the model architecture and weights
+- **Inference engine** — batching, KV cache, quantization, sampling
+- The model is only half the story: throughput and latency come from the engine
+
+---
+
+### 🦾 AI-Agent ≈ LLM + Harness
+
+$$
+\text{AI-Agent} \approx \text{LLM} + \text{Harness}
+$$
+
+.mermaid[
+<pre>
+flowchart LR
+    U["User request"] --> H["Harness"]
+    H --> LLM["LLM"]
+    LLM --> H
+    H --> TOOLS["Tools: shell, files, web, MCP"]
+    TOOLS --> H
+    H --> OUT["Result"]
+    style U fill:#e3f2fd,stroke:#1565c0,color:#2e3440,stroke-width:3px
+    style H fill:#f3e5f5,stroke:#7b1fa2,color:#2e3440,stroke-width:3px
+    style LLM fill:#fff3e0,stroke:#e65100,color:#2e3440,stroke-width:3px
+    style TOOLS fill:#c8e6c9,stroke:#2e7d32,color:#2e3440,stroke-width:3px
+    style OUT fill:#c8e6c9,stroke:#2e7d32,color:#2e3440,stroke-width:3px
+</pre>
+]
+
+> The LLM provides **reasoning**; the harness provides **agency**.
+
+---
+
+### 🛠️ What the Harness Does
+
+| Responsibility | Description |
+|----------------|-------------|
+| **Control loop** | Decide when to call the model, when to act, when to stop |
+| **Tool use** | Invoke shell commands, file edits, web access, MCP tools |
+| **Context management** | Select and compact what the model sees |
+| **Memory & state** | Persist progress, notes, and session state |
+| **Guardrails** | Permissions, sandboxing, confirmation for risky actions |
+| **Observability** | Logs, traces, diffs, and reproducible runs |
+
+**Takeaway:** open-source CLIs and tools are the harness's **hands** — better tools make better agents.
+
+---
+
+class: nord-light, middle, center
+
+## 🌐 Part 7: Web
+
+---
+
+### 🌐 The Web Stack
+
+.mermaid[
+<pre>
+flowchart TD
+    WEB["Web pages and apps"] --> HTML["HTML: structure"]
+    WEB --> CSS["CSS: presentation"]
+    WEB --> JS["JavaScript: behavior"]
+    WEB --> SVG["SVG: vector graphics"]
+    WEB --> JSON["JSON: data"]
+    style WEB fill:#5e81ac,stroke:#88c0d0,color:#eceff4,stroke-width:3px
+    style HTML fill:#e3f2fd,stroke:#1565c0,color:#2e3440,stroke-width:3px
+    style CSS fill:#f3e5f5,stroke:#7b1fa2,color:#2e3440,stroke-width:3px
+    style JS fill:#fff3e0,stroke:#e65100,color:#2e3440,stroke-width:3px
+    style SVG fill:#c8e6c9,stroke:#2e7d32,color:#2e3440,stroke-width:3px
+    style JSON fill:#ffcdd2,stroke:#c62828,color:#2e3440,stroke-width:3px
+</pre>
+]
+
+- **HTML / CSS / JavaScript** — the native stack of pages and interactive apps
+- **SVG** — resolution-independent vector graphics that can be diffed in Git
+- **JSON** — the lingua franca for configuration and data exchange
+- This very deck is built with them: Remark.js + KaTeX + Mermaid 🎉
+
+---
+
+class: nord-light, middle, center
+
+## 🎬 Part 8: Video Processing
+
+---
+
+### 🎞️ Video Toolchain: Blender · FFmpeg · HyperFrames
+
+| Tool | Role | Why it matters |
+|------|------|----------------|
+| **Blender** | 3D modeling, animation, rendering | Full 3D pipeline with Python scripting |
+| **FFmpeg** | Decode, encode, filter, mux, stream | The Swiss Army knife of all video work |
+| **HyperFrames** | HTML-based video composition and timeline | Code-driven video, Git-friendly and reusable |
+
+.mermaid[
+<pre>
+flowchart LR
+    B["Blender: 3D and animation"] --> A["Assets"]
+    A --> HF["HyperFrames: composition and timeline"]
+    FF["FFmpeg: encode, filter, mux"] --> HF
+    HF --> OUT["Final video"]
+    style B fill:#f3e5f5,stroke:#7b1fa2,color:#2e3440,stroke-width:3px
+    style FF fill:#e3f2fd,stroke:#1565c0,color:#2e3440,stroke-width:3px
+    style HF fill:#fff3e0,stroke:#e65100,color:#2e3440,stroke-width:3px
+    style OUT fill:#c8e6c9,stroke:#2e7d32,color:#2e3440,stroke-width:3px
+</pre>
+]
+
+---
+
+class: nord-light, middle, center
+
+## 📐 Part 9: Math
+
+---
+
+### 🧮 Lean — Proofs as Code
+
+**Lean 4** is a functional programming language and interactive theorem prover.
+
+```lean
+example (n : Nat) : n + 0 = n := by
+  rfl
+```
+
+- **Dependent type theory** — propositions are types, proofs are programs
+- **Mathlib** — a large, community-maintained library of mathematics
+- **Tactic mode** — construct proofs step by step interactively
+- **Use cases** — formal verification, math formalization, teaching
+
+> When a proof checks, the compiler guarantees it's correct — no gaps, no hand-waving.
+
+---
+
+class: nord-light, middle, center
+
+## 📝 Part 10: Typesetting
+
+---
+
+### 📚 Typesetting Pipeline: Pandoc · pdflatex · BibTeX
+
+.mermaid[
+<pre>
+flowchart LR
+    MD["Markdown / reST"] --> PD["Pandoc"]
+    PD --> TEX["LaTeX source"]
+    TEX --> PL["pdflatex"]
+    BIB["BibTeX database"] --> PL
+    PL --> PDF["PDF"]
+    style MD fill:#e3f2fd,stroke:#1565c0,color:#2e3440,stroke-width:3px
+    style PD fill:#f3e5f5,stroke:#7b1fa2,color:#2e3440,stroke-width:3px
+    style TEX fill:#fff3e0,stroke:#e65100,color:#2e3440,stroke-width:3px
+    style PL fill:#c8e6c9,stroke:#2e7d32,color:#2e3440,stroke-width:3px
+    style PDF fill:#ffcdd2,stroke:#c62828,color:#2e3440,stroke-width:3px
+</pre>
+]
+
+| Tool | Role |
+|------|------|
+| **Pandoc** | Universal converter between Markdown, LaTeX, HTML, DOCX, and more |
+| **pdflatex** | TeX engine that compiles LaTeX source into a PDF |
+| **BibTeX** | Stores references and generates citations and bibliographies |
+
+---
+
+class: nord-light, middle, center
+
+## 🎥 Part 11: Bilibili & REA
+
+---
+
+### 📺 bili-cli — Bilibili from the Terminal
+
+`bili` is a command-line client for operating a Bilibili account.
+
+.pull-left[
+
+**Watch & understand**
+- Video subtitles and AI summaries
+- Key frames and speech-to-text
+- Recommendations, trending, hot search
+
+**Engage**
+- Notification inbox
+- Comments with real @mentions
+- Private messages and dynamics
+
+]
+
+.pull-right[
+
+**Create & analyze**
+- Upload videos with AI-content declaration
+- Creator data center
+- 30-day trends and audience profile
+- Per-video diagnosis
+
+**Why CLI?** Scriptable, repeatable, and friendly to AI agents.
+
+]
+
+---
+
+### 🔬 REA — Reverse Engineering Anything
+
+.mermaid[
+<pre>
+flowchart LR
+    BIN["Binary / firmware"] --> DIS["Disassembler"]
+    DIS --> DEC["Decompiler"]
+    DEC --> AN["Analysis"]
+    AN --> OUT["Docs / patches / interop"]
+    style BIN fill:#e3f2fd,stroke:#1565c0,color:#2e3440,stroke-width:3px
+    style DIS fill:#f3e5f5,stroke:#7b1fa2,color:#2e3440,stroke-width:3px
+    style DEC fill:#fff3e0,stroke:#e65100,color:#2e3440,stroke-width:3px
+    style OUT fill:#c8e6c9,stroke:#2e7d32,color:#2e3440,stroke-width:3px
+</pre>
+]
+
+.pull-left[
+
+**The tools**
+- **Ghidra** — NSA's open-source SRE suite; multi-architecture, decompiler, extensible with scripts
+- **Hopper** — macOS disassembler and decompiler with a fast GUI
+- **IDA** — Interactive Disassembler; the industry-standard reverse-engineering workbench
+
+]
+
+.pull-right[
+
+**Use cases**
+- Understanding legacy code and undocumented formats
+- Security research and firmware analysis
+- Interoperability and driver development
+- Always respect licenses and analyze responsibly ⚖️
+
+]
+
+---
+
+class: nord-light, middle, center
+
+## 🔌 Part 12: Hardware Design
+
+---
+
+### 🔌 Hardware Design: Yosys · iverilog · cocotb
+
+.pull-left[
+
+**Yosys** — open-source RTL synthesis
+- Verilog RTL → optimized gate-level netlist
+- Passes and scripting for custom flows
+
+```bash
+yosys -p "read_verilog counter.v; synth"
+```
+
+**Icarus Verilog** — event-driven Verilog simulator
+
+```bash
+iverilog -g2012 -o sim.vvp tb.v
+vvp sim.vvp
+```
+
+]
+
+.pull-right[
+
+**cocotb** — Python testbenches for HDL
+- Write testbenches in Python with coroutines
+- Drive and sample signals through VPI
+- Works with Icarus Verilog and other simulators
+
+.mermaid[
+<pre>
+flowchart TD
+    RTL["Verilog RTL"] --> YS["Yosys synthesis"] --> NET["Gate-level netlist"]
+    RTL --> IV["Icarus Verilog simulation"]
+    COC["cocotb testbench"] --> IV
+    IV --> WAV["Waveform / pass-fail"]
+    style RTL fill:#e3f2fd,stroke:#1565c0,color:#2e3440,stroke-width:3px
+    style YS fill:#f3e5f5,stroke:#7b1fa2,color:#2e3440,stroke-width:3px
+    style IV fill:#fff3e0,stroke:#e65100,color:#2e3440,stroke-width:3px
+    style COC fill:#c8e6c9,stroke:#2e7d32,color:#2e3440,stroke-width:3px
+    style WAV fill:#ffcdd2,stroke:#c62828,color:#2e3440,stroke-width:3px
+</pre>
+]
+
+]
+
+---
+
+### 🗺️ The 2026 Open-Source Stack
+
+.pull-left[
+
+**Package management**
+- apt / brew · Termux pkg · Scoop
+
+**Desktop & TUI**
+- Screenbox · Deskflow · Fresh
+
+**Languages**
+- Natural language → scripts → PL
+- Markdown · Logic · Math · Verilog · JSON
+
+**AI & media**
+- Diffusion models
+- LLM + inference engine
+- AI-Agent + harness
+
+]
+
+.pull-right[
+
+**Web**
+- HTML · CSS · JavaScript · SVG · JSON
+
+**Video**
+- Blender · FFmpeg · HyperFrames
+
+**Math & typesetting**
+- Lean · Pandoc · pdflatex · BibTeX
+
+**Bilibili & REA**
+- bili-cli · Ghidra · Hopper · IDA
+
+**Hardware design**
+- Yosys · iverilog · cocotb
+
+]
+
+---
+
+### 🏁 Key Takeaways
+
+1. **Package manager first** — apt/brew, Termux pkg, and Scoop make setups reproducible across OSes.
+
+2. **Open source covers the whole stack** — desktop apps, web, AI, documents, reverse engineering, and chip design.
+
+3. **The 2026 shift is the harness** — $\text{AI-Agent} \approx \text{LLM} + \text{Harness}$, and open tools are the harness's hands.
+
+4. **Precision beats prose** — from natural language to Markdown, JSON, Verilog, and Lean proofs, checkable formats win.
+
+---
+
+### 🔗 References
+
+.pull-left[
+
+- **GitHub** — https://github.com
+- **Screenbox** — https://github.com/huynhsamha/screenbox
+- **Deskflow** — https://github.com/deskflow/deskflow
+- **Fresh** — https://github.com/sinelaw/fresh
+- **Scoop** — https://scoop.sh
+- **Termux** — https://termux.dev
+- **Blender** — https://www.blender.org
+- **FFmpeg** — https://ffmpeg.org
+
+]
+
+.pull-right[
+
+- **HyperFrames** — https://hyperframes.heygen.com
+- **Lean** — https://lean-lang.org
+- **Pandoc** — https://pandoc.org
+- **Ghidra** — https://ghidra-sre.org
+- **Yosys** — https://yosyshq.net/yosys/
+- **Icarus Verilog** — https://steveicarus.github.io/iverilog/
+- **cocotb** — https://www.cocotb.org
+
+]
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# Q&A 🎤
+
+## Thank You! 🙏
+
+### Happy Open-Source Hacking! 🚀
+
+*Questions?* 💬
+
+    </textarea>
+    <script src="../js/remark.min.js"></script>
+    <script src="../katex/katex.min.js" type="text/javascript"></script>
+    <script src="../katex/contrib/auto-render.min.js" type="text/javascript"></script>
+    <script src="../js/mermaid.min.js"></script>
+    <script type="text/javascript">
+      renderMathInElement(document.getElementById('source'), {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+        ],
+      });
+      var slideshow = remark.create({
+        ratio: '16:10',
+        highlightStyle: 'tomorrow-night-blue',
+        highlightLines: true,
+        countIncrementalSlides: false,
+        navigation: {
+          scroll: false,
+          touch: true,
+          click: false,
+        },
+      });
+    </script>
+    <script src="../js/mermaid-init.js"></script>
+  </body>
+</html>

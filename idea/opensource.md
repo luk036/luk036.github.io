@@ -3,28 +3,67 @@
 GitHub
 gh
 
-Lubuntu, AI agent, brew
-Android -> Termux -> 
+- screenbox
+- fresh
 
-scoop (Windows)
+- Lubuntu -> apt, brew
+- Android -> Termux -> pkg
+- Windows > scoop 
 
-blender (3D modeling)
-ffmpeg
-pandoc
-screenbox
-fresh
+
 Deepseek LLM models
 
 REA (Reverse Engineering Anything)
 
+### Languages
+
+- Natural Languages
+- commands, scripts
+- Programming Languages
+- Markdown
+- Logic
+- Math
+- Verilog
+- JSON
+
+## Images/Videos
+
+- Diffusion models
+
+## AI-Agents
+
+LLM + Interface
+opencode
+codex
+
+## Web
+
+- HTML/CSS
+- Javascript
+- SVG
+- JSON
+
+## Video processing
+
+- blender (3D modeling)
+- ffmpeg
+- hyperframes
+
+## Math
+
+- Lean
+
+## Typesetting
+
+- Pandoc
+- pdflatex, bibtex
+
+## Bilibili
+
 bili-cli (bili)
 
-git
-python
+## Hardware Design
 
-
-
-xmake
-
-
-rust
+- Yosys
+- iverilog
+- cocotb

@@ -1,0 +1,664 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Softmax Collapse Revisited — Precision Cliffs to Fixed-Point Datapaths</title>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="user-scalable=no,initial-scale=1,maximum-scale=1,minimum-scale=1,width=device-width"
+    />
+    <link rel="stylesheet" type="text/css" href="../katex/katex.min.css" />
+    <link rel="stylesheet" type="text/css" href="../css/spaces.css" />
+    <link rel="stylesheet" type="text/css" href="../css/slides.css" />
+    <link rel="stylesheet" type="text/css" href="../css/nord-dark.css" />
+    <link rel="stylesheet" type="text/css" href="../css/nord-light.css" />
+    <link rel="stylesheet" type="text/css" href="../css/font-nord.css" />
+    <link rel="stylesheet" type="text/css" href="../css/bg-nord.css" />
+    <link rel="stylesheet" type="text/css" href="../css/style.css" />
+  </head>
+  <body>
+    <textarea id="source">
+
+layout: true
+class: typo, typo-selection
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# Softmax Collapse Revisited
+
+## From Floating-Point Cliffs to Fixed-Point Datapaths
+
+Wai-Shing Luk · Fudan University · 2026
+
+---
+
+## Outline
+
+.pull-left[
+
+### Part 1 — Precision cliffs and the fix
+
+1. Softmax Collapse and Cancellation
+2. The bit-width cliff law $c = p \ln 2$
+3. The log-space reformulation
+4. Verification of the printed examples
+
+### Part 2 — Replication
+
+5. 203 runs on reconstructed architectures
+6. What reproduced and what did not
+
+]
+
+.pull-right[
+
+### Part 3 — Hardware
+
+7. Does low precision remove the cliff?
+8. A fixed-point CORDIC gradient datapath
+9. Width split and the design rule
+
+### Part 4 — Context
+
+10. Prior numerical and hardware work
+11. Why "Precision Cliffs" matter
+12. Takeaways
+
+]
+
+---
+
+class: nord-light, middle, center
+
+## Part 1 — Precision Cliffs and Two Numerical Bugs
+
+---
+
+## Standard softmax and its max-shift
+
+Every framework subtracts the maximum logit:
+
+$$ \tilde z_k = z_k - z_{\max}, \qquad
+   q_k = \mathrm{softmax}(z)_k = \frac{e^{\tilde z_k}}{\sum_j e^{\tilde z_j}} $$
+
+For a target $t$:
+
+$$ L(z,t) = -\log \mathrm{softmax}(z)_t,
+   \qquad \nabla_z L = q - e_t $$
+
+- the max-shift prevents **overflow**, not collapse
+- the mathematics is exact; the defects are **representational**
+- bf16, fp32 and fp64 all suffer from them
+
+---
+
+## The logit margin $m$
+
+For a target that is the argmax, define
+
+$$ m \;=\; z_t - \log \sum_{j \neq t} e^{z_j} $$
+
+With $\tilde z_t = 0$, the denominator is $1 + e^{-m}$ and
+
+$$ g_t = \frac{1}{1+e^{-m}} - 1 = -\frac{e^{-m}}{1+e^{-m}},
+   \qquad g_j = \frac{e^{z_j - z_t}}{1+e^{-m}} $$
+
+$$ \sum_k g_k = 0 \quad \text{in exact arithmetic} $$
+
+---
+
+## Bug 1 — Softmax Collapse
+
+A $p$-bit significand cannot represent $1 + e^{-m}$ once $e^{-m} < 2^{-p}$,
+i.e. once $m > p \ln 2$:
+
+- the denominator rounds to $1.0$ and $q_t$ rounds to $1$
+- the framework forms $\tilde g_t = q_t - 1 = 0$
+- the non-target gradients $g_j$ never add $1$, so they stay positive
+
+$$ \tilde g_t = 0, \qquad
+   \tilde g_j = \frac{e^{z_j-z_t}}{1+e^{-m}} > 0, \qquad
+   \sum_k \tilde g_k = \frac{e^{-m}}{1+e^{-m}} > 0 $$
+
+The loss also rounds to zero: a silent failure at maximum confidence.
+
+---
+
+## Precision Cliff = bit-width law
+
+$$ c \;=\; p \ln 2 $$
+
+| format | significand bits $p$ | ideal $p\ln 2$ | measured last nonzero |
+|---|---:|---:|---:|
+| bf16 | 8 | 5.55 | 5.49 |
+| fp32 | 24 | 16.64 | 15.75 |
+| fp64 | 53 | 36.74 | 36.0 |
+
+- fp32 and fp64 cross earlier than the ideal $1+x$ bound
+- a rounding-threshold effect is too small to explain the $0.6$–$0.9$ nat gap
+- the standard log-sum-exp path loses the term earlier; this remains open
+
+---
+
+## Why collapse breaks training
+
+.mermaid[
+<pre>
+graph LR
+    A["margin m grows"] --> B["m passes c = p ln 2"]
+    B --> C["g_t = 0, g_j > 0"]
+    C --> D["gradient sum > 0"]
+    D --> E["adaptive step and weight decay"]
+    E --> F["margin falls below cliff"]
+    F --> G["gradients return"]
+    G --> A
+</pre>
+]
+
+- the gradient stops summing to zero
+- under adaptive optimizers this produces the **slingshot** [Thilak et al. 2022]
+- it stalls **grokking** [Power et al. 2022]
+- the model is maximally confident while the reported loss is exactly zero
+
+---
+
+## Bug 2 — Softmax Cancellation
+
+Distillation and KL regularization compute $p = \mathrm{softmax}(z_T)$ and
+$q = \mathrm{softmax}(z_S)$, then subtract:
+
+$$ g = q - p $$
+
+As $z_S \to z_T$, the true gradient tends to zero, but the computed one does not:
+
+1. subtracting two probabilities near $1/K$ loses the small difference
+2. forward softmax and backward log-softmax use different operation sequences,
+   so at exact equality $q$ and $p$ are not bit-identical
+
+At $z_S = z_T$, measured $\lVert g \rVert$:
+
+| bf16 | fp32 | fp64 |
+|---|---|---|
+| $1.0\times10^{-1}$ | $3.5\times10^{-6}$ | $5.7\times10^{-15}$ |
+
+With the fixed loss: exactly $0$ in all three formats.
+
+---
+
+## The log-space fix — never add $1$ to $e^{-m}$
+
+Exclude the argmax from the log-sum-exp and combine with a softplus:
+
+$$ \tilde z_k = \mathbf{1}[k \neq i_{\max}]\,(z_k - z_{i_{\max}}),
+   \qquad m = -\operatorname*{LSE}_{j \neq i_{\max}} \tilde z_j $$
+
+$$ \log \mathrm{softmax}(z)_k = \tilde z_k - \mathrm{softplus}(-m) $$
+
+For soft targets, with $\delta = z_S - z_T$:
+
+$$ d_k = \delta_k - \sum_i p_i \delta_i, \qquad
+   s_k = d_k - \log\Big(1 + \sum_i p_i (e^{d_i} - 1)\Big) $$
+
+$$ u_k = p_k (e^{s_k} - 1), \qquad
+   g_k = u_k - q_k \sum_i u_i $$
+
+`expm1` and `log1p` are the same trick at the elementary-function level.
+
+---
+
+## Verification — the printed Section 2 example
+
+$z = [9, -9, -9]$, target $0$:
+
+| quantity | standard | fixed |
+|---|---|---|
+| $\log \mathrm{softmax}(z)$ | $[0, -18, -18]$ | $[-3.046\times10^{-8}, -18, -18]$ |
+| $\nabla \mathrm{softmax}(z)_0$ | $[0, -1.523\times10^{-8}, -1.523\times10^{-8}]$ | $[3.046\times10^{-8}, -1.523\times10^{-8}, -1.523\times10^{-8}]$ |
+| cross-entropy | $0.0$ | $3.046\times10^{-8}$ |
+| $\nabla L$ | $[0, 1.523\times10^{-8}, 1.523\times10^{-8}]$ | $[-3.046\times10^{-8}, 1.523\times10^{-8}, 1.523\times10^{-8}]$ |
+
+Reproduced exactly in PyTorch.
+
+---
+
+## Verification — cancellation example
+
+$z_T = [2,1,0]$, $z_S = z_T + [-10^{-7}, 10^{-7}, 0]$:
+
+| implementation | gradient |
+|---|---|
+| standard (PyTorch) | $[-5.960\times10^{-8},\; 4.470\times10^{-8},\; 7.451\times10^{-9}]$ |
+| standard (source JAX) | $[-5.960\times10^{-8},\; 1.452\times10^{-8},\; -1.123\times10^{-9}]$ |
+| fixed | $[-4.596\times10^{-8},\; 4.144\times10^{-8},\; 4.513\times10^{-9}]$ |
+| exact fp64 | $[-4.596\times10^{-8},\; 4.144\times10^{-8},\; 4.513\times10^{-9}]$ |
+
+- fixed matches exact fp64 at printed precision; relative residual $2\times10^{-8}$
+- standard branch is **framework-dependent**; fixed branch is not
+
+---
+
+## Margin equilibria under AdamW
+
+With decoupled weight decay $\lambda$ and $\epsilon$, a stationary point
+satisfies
+
+$$ \frac{\hat m_i}{\sqrt{\hat v_i} + \epsilon} + \lambda \theta_i = 0 $$
+
+After memorization $|g_i| \propto e^{-m}$, so the margin stops at
+
+$$ m^{\star}(\epsilon) \approx \log\frac{1}{\epsilon\lambda|\theta|}
+   = \log\frac{1}{\epsilon} - \log(\lambda|\theta|) $$
+
+- measured offsets decrease from $1.77$ at $\epsilon=10^{-4}$ to $0.55$ at
+  $\epsilon=10^{-16}$
+- the trend is captured, but the offset is **not constant**
+- without weight decay the margin overshoots $\log(1/\epsilon)$
+
+---
+
+class: nord-light, middle, center
+
+## Part 2 — Replication: 203 Runs, Failures Included
+
+---
+
+## Replication setup
+
+- Transformer: 1 layer, 4 heads, width 64, ReLU, no LayerNorm
+- MLP: 2 layers, width 256, ReLU, one-hot inputs
+- tasks: $a+b \bmod 31$, $a+b \bmod 53$, $a+b \bmod 113$,
+  $a^2+b^2 \bmod 97$, $a^3+b \bmod 97$
+- all full batch; AdamW $\beta=(0.9,0.98)$, LaProp for equilibria, Adam for distillation
+- loss precision varied by casting logits at the loss to bf16 / fp32 / fp64
+
+**203 cached runs:** 81 precision sweep, 48 equilibria, 36 benchmarks,
+20 slingshot, 18 distillation, plus hardware runs.
+
+**Two explicit deviations:** no source training code; learning rate raised from
+$10^{-3}$ to $3\times10^{-3}$ for Transformer runs, and 5 seeds for slingshot
+(3 elsewhere). MLP benchmarks use 20k steps.
+
+---
+
+## Figure 1 — measuring the precision cliff
+
+![](softmax-figs/fig1a.png)
+
+- measured brackets: $[5.49,5.74]$ bf16, $[15.75,16.00]$ fp32, $[36.0,36.25]$ fp64
+- fixed implementation tracks the exact gradient down to exponent underflow
+- fp32 and fp64 shortfall remains an open discrepancy
+
+---
+
+## Figure 2 — the slingshot
+
+![](softmax-figs/fig2.png)
+
+- $a+b \bmod 31$, $\lambda=1$, $\epsilon=10^{-8}$:
+  fixed reaches 100% on 4/5 seeds (one fails at 1.46%, margin 16.41);
+  mean final margin 17.1 on successful seeds
+- standard reaches 98.3–100% but shows 6–8 spikes per run, margin pinned at 7–16
+- $a^2+b^2 \bmod 97$, $\lambda=0$, $\epsilon=10^{-16}$:
+  fixed 92.0–93.6% (margin 37.9), standard stalls at 40.8–44.8%
+- source reports 5/5 seeds and 85% vs 23%: ordering reproduced, magnitudes not
+
+---
+
+## Figure 4 — margin equilibria
+
+![](softmax-figs/fig4.png)
+
+- measured equilibria: $7.44, 12.31, 17.17, 21.92, 26.69, 31.36, 36.29$
+- predicted: $9.21, 13.82, 18.42, 23.03, 27.63, 32.32, 36.84$
+- offsets: $1.77, 1.51, 1.25, 1.11, 0.94, 0.88, 0.55$
+- weight norm was not measured, so this monotone decrease is left unexplained
+
+---
+
+## Precision and epsilon sweep
+
+| variant | acc $10^{-8}$ / $10^{-12}$ / $10^{-16}$ | margin $10^{-8}$ / $10^{-12}$ / $10^{-16}$ |
+|---|---|---|
+| fp32 fixed | 100.0 / 99.9 / 99.4 | 17.1 / 26.7 / 31.1 |
+| fp32 standard | 99.1 / 99.8 / 99.2 | 11.3 / 15.6 / 13.4 |
+| bf16 fixed | 71.7 / 99.9 / 87.9 | 17.0 / 26.7 / 27.6 |
+| bf16 standard | 99.6 / 100.0 / 99.9 | 9.7 / 12.3 / 14.7 |
+| fp64 fixed | 100.0 / 100.0 / 98.3 | 17.1 / 26.7 / 34.1 |
+| fp64 standard | 100.0 / 100.0 / 99.8 | 17.1 / 23.9 / 16.5 |
+
+- fp32 fixed margins 17.1 / 26.7 / 31.1 vs reported 17.9 / 27.4 / 36.8
+- **bf16 ordering reverses**: fixed is worse than standard at every $\epsilon$
+- accuracy separates the two losses much less than the source reports
+
+---
+
+## Baselines and anomalies
+
+| variant | acc $10^{-8}$ / $10^{-12}$ / $10^{-16}$ | final margin |
+|---|---|---|
+| fp32 zero-sum | 75.3 / 99.9 / 99.4 | 16.1 / 16.4 / 12.0 |
+| fp32 StableMax | 66.8 / 45.6 / 48.4 | 1129.5 / 1746.7 / 159.0 |
+| fp64 StableMax | 36.9 / 63.8 / 55.1 | 1186.4 / 208.6 / 34.7 |
+
+- zero-sum projection does **not** stall at 49%; it redistributes the missing
+  target gradient among non-targets
+- StableMax reproduces the margin blow-up to $10^2$–$10^3$, but accuracy is far
+  below the reported 95–97%
+- one fp64 StableMax seed at $10^{-16}$ diverged to NaN ($n=2$ in that cell)
+
+---
+
+## Figure 6 — four grokking benchmarks
+
+![](softmax-figs/fig6.png)
+
+At $\epsilon=10^{-12}$:
+
+- fp32 fixed matches fp64 standard on all four tasks: 99.9%, 99.9%, 100%, 100%
+- fp32 standard breaks on $a^2+b^2 \bmod 97$ (93.3%) and
+  $a^3+b \bmod 97$ (82.4%), margins 15.7 instead of 22.9
+- one add113 fixed seed reaches 99.77% with margin 11.59: partial collapse hidden
+  by the mean
+
+---
+
+## Figure 7 — soft-target distillation
+
+![](softmax-figs/fig7.png)
+
+Student MLP initialized from a 100%-accurate teacher, $T=4$:
+
+- fixed loss returns a gradient of exactly zero at the initial point:
+  KL stays at $0$, accuracy 100% in bf16, fp32 and fp64
+- standard loss drifts: KL $2.4\times10^{-5}$ (bf16), $4.3\times10^{-6}$ (fp32),
+  initial spike $3.6\times10^{-5}$
+- fp64 standard drift is zero at fp32 weight scale
+- source magnitudes differ; the robust result is the exact zero of the fixed loss
+
+---
+
+## What did not reproduce
+
+- 100% on all 5 slingshot seeds with the fixed loss: one seed fails at 1.46%
+- the constant equilibrium offset: measured offset shrinks from 1.77 to 0.55
+- the $\epsilon=10^{-16}$ equilibrium: 31.1 vs reported 36.8 nats
+- bf16 fixed loss beating standard: ordering reverses at every $\epsilon$
+- StableMax accuracy and the zero-sum 49% stall
+- the source's absolute distillation KL magnitudes
+
+The learning-rate deviation is one cause, but not the only one. We report the
+failures rather than adjusting the numbers.
+
+---
+
+class: nord-light, middle, center
+
+## Part 3 — Hardware: Does the Fix Survive Low Precision?
+
+---
+
+## Storage precision is not arithmetic precision
+
+Quantize logits to int8, evaluate the loss in fp32:
+
+| at $m \approx 16$ | standard | fixed |
+|---|---|---|
+| $\lvert g_t \rvert$ | $0$ | $1.1\times10^{-7}$ |
+| $\sum_k g_k$ | $1.1\times10^{-7}$ | $0$ |
+
+Three regimes:
+
+- **int8 weights/activations, fp32 or bf16 loss** — most QAT and quantized
+  inference; the fix is needed unchanged
+- **softmax and cross-entropy in int8 fixed point** — the algebraic fix cannot
+  help; the cliff is lower, not higher; widen the accumulator or use a LUT first
+- **argmax-only inference** — neither defect changes a decision
+
+---
+
+## The cliff in fixed point
+
+Write Q1.$p$ for one integer bit and $p$ fraction bits (the code's "Q0.12" is
+Q1.12, since the denominator must hold $1.0$).
+
+With truncation, $1 + e^{-m}$ rounds to $1$ once $e^{-m} < 2^{-p}$, and the
+numerator $e^{-m}$ underflows at the same LSB:
+
+$$ c \;=\; p \ln 2 $$
+
+| fraction bits $p$ | 8 | 12 | 16 | 24 | 32 |
+|---|---:|---:|---:|---:|---:|
+| cliff $p\ln 2$ | 5.5 | 8.3 | 11.1 | 16.6 | 22.2 |
+
+- fixed point fails **symmetrically**: both target and non-target gradients vanish
+- in bf16 the mantissa cliff is 5.5, but the numerator survives to about 88
+
+---
+
+## A fixed-point CORDIC gradient datapath
+
+- logits, exponentials, denominator and gradient are int64 Q-format values
+- exponential via hyperbolic CORDIC rotation [Walther 1971], range reduced mod $\ln 2$
+- ten guard bits; Q1.12: 14 iterations, max abs error $2.9\times10^{-4}$ (~1.2 LSB)
+- Q1.24: 22 iterations, max abs error $2.0\times10^{-6}$ (~34 LSB, ~19 effective bits)
+- output shift clamped at 20 bits, saturates at $2^{62}$
+- weights, activations and AdamW state remain fp32
+- loss uses float64 `log1p` then quantization; it does not enter backward
+- custom autograd returns the quantized gradient
+
+Task: $a+b \bmod 53$, MLP width 256, $\lambda=1$, $\epsilon=10^{-8}$, 6k steps;
+fp32 reference reaches margin 12.12 and 100% test accuracy.
+
+---
+
+## Figure 8 — fixed-point cliff and training
+
+![](softmax-figs/fig8_onchip.png)
+
+Left: target gradient vs margin. Q1.12 paths cliff at $12\ln 2 = 8.3$;
+wide-numerator standard path stalls at 7.1; wide-numerator fix tracks fp32 to 16.6.
+
+Right: the corresponding quantized-gradient training runs.
+
+---
+
+## On-chip training results
+
+| datapath | margin | test acc. | dead frac. | $\max\lvert\sum g\rvert$ | final $\lvert\sum g\rvert$ |
+|---|---:|---:|---:|---:|---:|
+| fp32 reference | 12.12 | 100.0% | 0.00 | $3.0\times10^{-7}$ | $2.5\times10^{-7}$ |
+| Q1.12 std | 4.04 | 57.5% | 0.00 | $7.1\times10^{-3}$ | $5.9\times10^{-3}$ |
+| Q1.12 fix (same) | 4.04 | 57.5% | 0.00 | $7.1\times10^{-3}$ | $5.9\times10^{-3}$ |
+| Q1.12/Q1.24 std | 7.10 | 81.4% | 0.03 | $2.4\times10^{-4}$ | $2.4\times10^{-4}$ |
+| Q1.12/Q1.24 fix | 13.73 | 100.0% | 0.33 | $3.0\times10^{-6}$ | $0$ |
+
+Same-width standard and fix rows are identical **by construction**.
+
+---
+
+## Three observations from the silicon-like model
+
+1. **Narrow path stalls before the cliff.** Q1.12 stalls at margin 4.0, well
+   before 8.3. The gradient is quantized to a few LSBs long before underflow,
+   and Adam turns that quantization noise into a random walk.
+2. **Same width: standard and log-space are identical.** In integer arithmetic
+   $p_t - 2^f$ is algebraically the same as $-s/(1+s)$; the uniform Q-format keeps
+   the small term in the denominator's low bits until the LSB. Fixed point has
+   no exponent, so the algebraic rewrite has nothing to recover.
+3. **Width split alone is not enough.** Widening the numerator with the standard
+   formula reaches 81.4% but stalls at 7.1 because $p_t - 1$ is still formed at
+   the denominator's precision. The closed-form target gradient is also required.
+
+At 24 bits, **33%** of target gradients are zero at the final step, yet test
+accuracy is 100%: the width rule is about gradient health, not accuracy.
+
+---
+
+## The width split in practice
+
+| width | symbol | controls | rule |
+|---|---|---|---|
+| numerator fraction | $f_n$ | collapse threshold $f_n\ln 2$ | $f_n \geq \log_2(1/\epsilon)$ |
+| denominator fraction | $f_d$ | relative quotient error $\approx 2^{-f_d}$ | 10–12 bits |
+| divider input | $f_n + f_d$ | fractional bits needed by divider | $f_n + f_d$ |
+| total word | $2+\max(f_n,f_d)$ | sign, integer bit, storage | plus guard bits |
+
+| $m$ | $e^{-m}$ | Q1.12 LSBs | Q1.12 $g_t$ | Q1.24 LSBs | Q1.24 $g_t$ |
+|---:|---:|---:|---:|---:|---:|
+| 4 | $1.83\times10^{-2}$ | 75 | $1.83\times10^{-2}$ | 307285 | $1.83\times10^{-2}$ |
+| 8 | $3.36\times10^{-4}$ | 1 | $2.44\times10^{-4}$ | 5628 | $3.36\times10^{-4}$ |
+| 10 | $4.54\times10^{-5}$ | 0 | $0$ | 762 | $4.54\times10^{-5}$ |
+| 12 | $6.14\times10^{-6}$ | 0 | $0$ | 103 | $6.14\times10^{-6}$ |
+| 16 | $1.13\times10^{-7}$ | 0 | $0$ | 2 | $1.19\times10^{-7}$ |
+
+Denominator can stay narrow: Q1.12 vs Q1.24 denominator differs by $2^{-13}$
+relative at $m=8$ and $m=12$ — a gain error, not a collapse.
+
+---
+
+## Code and design rule
+
+```python
+s     = cordic_exp(d, num_frac)                 # Q1.24: keeps its own scale
+denom = (1 << frac) + (sum_s >> shift)          # Q1.12: rounds to 1 when s is small
+g_t   = -(sum_s * (1 << frac)) // denom         # Q1.24 numerator, narrow divisor
+g_j   =  (s_j   * (1 << frac)) // denom         # shift = num_frac - frac
+```
+
+```python
+f_d = 12                          # denominator: relative accuracy only
+f_n = ceil(log2(1 / eps))         # numerator: 27 for eps = 1e-8
+divider_frac_bits = f_n + f_d     # 39 fractional bits; add sign, integer, log2(K)
+```
+
+Two conditions are needed:
+
+1. numerator must represent $e^{-m}$ down to $m^\star=\log(1/\epsilon)$:
+   $$ p \;\geq\; \log_2\frac{1}{\epsilon} $$
+2. target gradient must be formed from that numerator as $-s/(1+s)$, not $q_t-1$
+
+For $\epsilon=10^{-4}$: 14 bits; $10^{-8}$: 27 bits; $10^{-12}$: 40 bits.
+
+---
+
+## Width sweep
+
+| $f_n$ | final margin | test acc. | dead frac. | $\max\lvert\sum g\rvert$ |
+|---:|---:|---:|---:|---:|
+| 16 | 7.05 | 65.2% | 0.00 | $5.6\times10^{-4}$ |
+| 20 | 10.84 | 100.0% | 0.46 | $4.2\times10^{-5}$ |
+| 24 | 13.73 | 100.0% | 0.33 | $3.0\times10^{-6}$ |
+| 28 | 16.52 | 100.0% | 0.06 | $1.7\times10^{-7}$ |
+
+- closed-form gradient, Q1.12 denominator, two seeds, $\epsilon=10^{-8}$; rule gives 27 bits
+- dead fraction falls from 46% at 20 bits to 6% at 28 bits
+- accuracy is already 100% at 20 bits
+- the rule is **necessary for gradient health, not sufficient for accuracy**
+- 32/40-bit regimes exceed the int64 CORDIC range and are not tested here
+
+---
+
+class: nord-light, middle, center
+
+## Part 4 — Prior Work and the Precision Cliff Gap
+
+---
+
+## Numerical stability and grokking prior work
+
+- Higham and Blanchard et al.: overflow, underflow, conditioning and the
+  log-sum-exp trick — not the vanishing target gradient at a sharp margin
+- Prieto et al. (2025): identify absorption errors as **Softmax Collapse** and
+  propose StableMax; Liu et al. (2026): zero-sum gradient projection;
+  Qiu and Yao (2026): low-precision attention failures
+- Nanda et al. and Varma et al.: cast losses to fp64 in grokking studies
+- **Barron, Gnanapragasam and Tschannen (2026):** name and analyze the
+  **Precision Cliff** explicitly, derive $c=p\ln 2$, and give the correct
+  target gradient
+
+> Before Barron et al. (2026), none of these works paid attention to
+> **Precision Cliffs** as a distinct, quantitative phenomenon: no margin
+> threshold, no $p\ln 2$ law, no asymmetric target-only collapse.
+
+---
+
+## Hardware softmax prior work: efficient forward, silent cliff
+
+- Softermax [Stevens 2021]: base replacement, fixed-point, online normalization
+- Vasyltsov & Chang [2021], Leiva-Valverde et al. [2025]: LUT / Taylor approximations
+- ITA [Islamoglu 2023]: 8-bit quantized transformer softmax unit
+- SoftmAP [Rakka 2024]: integer-only softmax on associative in-memory compute
+- ConSmax [Liu 2024]: learnable hardware-friendly alternative
+- SOLE [Wang 2025]: softmax and LayerNorm co-design
+- CORDIC units [Kokane 2025a; Kokane 2025b; Lokhande 2024]
+- CIMple [Ahn 2026]: LUT-based split softmax in CIM
+- Choi et al. [2026]: normalization-guaranteed edge operators
+- Schaible et al. [2026]: Chebyshev-polynomial systolic array
+
+**All optimize forward accuracy, latency, area or energy. None analyzes the
+backward cross-entropy gradient vs logit margin, and none reports the precision
+cliff before Barron et al. (2026).** Our hardware analysis starts from that
+missing diagnosis.
+
+---
+
+## Takeaways
+
+- Precision Cliff: once $m > p\ln 2$, $1+e^{-m}$ rounds to $1$; the target
+  gradient and loss vanish while non-target gradients stay positive
+- the log-space fix (exclude argmax + softplus, `expm1`/`log1p`) reproduces the
+  printed examples and matches exact fp64
+- 203-run replication: cliff, slingshot, equilibria and distillation reproduce
+  qualitatively; bf16, some equilibria, and several baselines do **not**
+- Prior numerical and hardware softmax work focused on overflow, forward
+  approximation, and efficiency; none addressed Precision Cliffs before
+  Barron et al. (2026)
+- In fixed point, $c=p\ln 2$ still holds, and at the same width standard and
+  log-space reduce to the same integer expression
+- The remedy is a **width split plus the closed-form target gradient**:
+  $f_n \geq \log_2(1/\epsilon)$ is necessary for gradient health, not sufficient
+  for accuracy
+
+---
+
+count: false
+class: nord-dark, middle, center
+
+# Q &amp; A
+
+## Thank you
+
+Slides: `luk036.github.io/AxC/softmax-fixed-point-remark.html`
+
+Paper and artifacts: `github.com/luk036/softmax-fix`
+
+    </textarea>
+    <script src="../js/remark.min.js"></script>
+    <script src="../katex/katex.min.js" type="text/javascript"></script>
+    <script src="../katex/contrib/auto-render.min.js" type="text/javascript"></script>
+    <script src="../js/mermaid.min.js"></script>
+    <script type="text/javascript">
+      renderMathInElement(document.getElementById('source'), {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+        ],
+      });
+      var slideshow = remark.create({
+        ratio: '16:10',
+        highlightStyle: 'tomorrow-night-blue',
+        highlightLines: true,
+        countIncrementalSlides: false,
+        navigation: {
+          scroll: false,
+          touch: true,
+          click: false,
+        },
+      });
+    </script>
+    <script src="../js/mermaid-init.js"></script>
+  </body>
+</html>

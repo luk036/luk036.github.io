@@ -1,0 +1,33 @@
+/*
+ * luk036 branding for Remark.js slide decks.
+ * Load after css/style.css. The logo artwork lives at the repository root.
+ */
+
+/* Brand lockup on the first (title) slide only. */
+.remark-slide-container:first-child .remark-slide-content::after {
+  position: absolute;
+  top: 32px;
+  left: 44px;
+  z-index: 10;
+  width: 188px;
+  height: 60px;
+  content: "";
+  background: url("../luk036-logo.svg") no-repeat left center / contain;
+  pointer-events: none;
+}
+
+/* Reversed lockup on dark, impact, or inverse title slides. */
+.remark-slide-container:first-child .remark-slide-content.nord-dark::after,
+.remark-slide-container:first-child .remark-slide-content.inverse::after,
+.remark-slide-container:first-child .remark-slide-content.impact::after,
+.remark-slide-container:first-child .remark-slide-content.dark-bg::after {
+  background-image: url("../luk036-logo-dark.svg");
+}
+
+/* In print/PDF, keep the brand visible on the printed page. */
+@media print {
+  .remark-slide-container:first-child .remark-slide-content::after {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

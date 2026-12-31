@@ -18,6 +18,8 @@ const REMARK_TEMPLATE = `<!doctype html>
     <link rel="stylesheet" type="text/css" href="{{prefix}}css/bg-nord.css" />
     <link rel="stylesheet" type="text/css" href="{{prefix}}css/style.css" />
     <link rel="stylesheet" type="text/css" href="{{prefix}}katex/katex.min.css" />
+    <link rel="icon" type="image/svg+xml" href="{{prefix}}luk036-mark.svg" />
+    <link rel="stylesheet" type="text/css" href="{{prefix}}css/luk036-brand.css" />
   </head>
   <body>
     <script src="{{prefix}}js/remark.min.js"></script>
